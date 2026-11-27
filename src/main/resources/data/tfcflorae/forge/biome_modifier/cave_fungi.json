@@ -1,0 +1,13 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#tfcflorae:has_cave_fungi",
+  "features": [
+    "tfcflorae:plant/death_cap_cave",
+    "tfcflorae:plant/black_powderpuff_cave",
+    "tfcflorae:plant/wood_blewit_cave",
+    "tfcflorae:plant/woolly_gomphus_cave",
+    "tfcflorae:plant/weeping_milk_cap_cave",
+    "tfcflorae:plant/giant_club_cave"
+  ],
+  "step": "vegetal_decoration"
+}

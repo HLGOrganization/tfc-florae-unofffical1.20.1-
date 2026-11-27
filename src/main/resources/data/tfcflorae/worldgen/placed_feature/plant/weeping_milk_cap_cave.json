@@ -1,0 +1,34 @@
+{
+  "feature": "tfcflorae:plant/weeping_milk_cap_patch",
+  "placement": [
+    {
+      "type": "minecraft:rarity_filter",
+      "chance": 24
+    },
+    {
+      "type": "minecraft:in_square"
+    },
+    {
+      "type": "height_range",
+      "height": {
+        "type": "uniform",
+        "min_inclusive": {
+          "absolute": 5
+        },
+        "max_inclusive": {
+          "absolute": 48
+        }
+      }
+    },
+    {
+      "type": "tfc:underground"
+    },
+    {
+      "type": "tfc:climate",
+      "min_temperature": -24,
+      "max_temperature": -8,
+      "min_rainfall": 150,
+      "max_rainfall": 450
+    }
+  ]
+}
