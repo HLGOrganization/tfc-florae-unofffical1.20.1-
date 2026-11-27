@@ -1,0 +1,11 @@
+{
+  "ingredient": [
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/spindle_head"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/spindle_head"
+    }
+  ],
+  "heat_capacity": 0.8
+}

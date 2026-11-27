@@ -1,0 +1,11 @@
+{
+  "ingredient": [
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/bowl"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/bowl"
+    }
+  ],
+  "heat_capacity": 0.4
+}

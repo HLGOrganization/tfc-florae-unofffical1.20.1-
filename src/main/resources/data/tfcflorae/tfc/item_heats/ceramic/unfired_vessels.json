@@ -1,0 +1,107 @@
+{
+  "ingredient": [
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/glazed_vessel/black"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/glazed_vessel/blue"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/glazed_vessel/brown"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/glazed_vessel/cyan"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/glazed_vessel/gray"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/glazed_vessel/green"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/glazed_vessel/light_blue"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/glazed_vessel/light_gray"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/glazed_vessel/lime"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/glazed_vessel/magenta"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/glazed_vessel/orange"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/glazed_vessel/pink"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/glazed_vessel/purple"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/glazed_vessel/red"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/glazed_vessel/white"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/glazed_vessel/yellow"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/vessel"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/glazed_vessel/black"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/glazed_vessel/blue"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/glazed_vessel/brown"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/glazed_vessel/cyan"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/glazed_vessel/gray"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/glazed_vessel/green"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/glazed_vessel/light_blue"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/glazed_vessel/light_gray"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/glazed_vessel/lime"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/glazed_vessel/magenta"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/glazed_vessel/orange"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/glazed_vessel/pink"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/glazed_vessel/purple"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/glazed_vessel/red"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/glazed_vessel/white"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/glazed_vessel/yellow"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/vessel"
+    }
+  ],
+  "heat_capacity": 1.0
+}

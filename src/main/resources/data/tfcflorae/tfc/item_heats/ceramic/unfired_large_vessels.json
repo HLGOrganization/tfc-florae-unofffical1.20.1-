@@ -1,0 +1,11 @@
+{
+  "ingredient": [
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/large_vessel"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/large_vessel"
+    }
+  ],
+  "heat_capacity": 1.5
+}

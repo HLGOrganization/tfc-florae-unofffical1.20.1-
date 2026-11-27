@@ -1,0 +1,11 @@
+{
+  "ingredient": [
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/jug"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/jug"
+    }
+  ],
+  "heat_capacity": 0.8
+}

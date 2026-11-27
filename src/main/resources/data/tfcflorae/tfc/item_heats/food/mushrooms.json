@@ -1,0 +1,86 @@
+{
+  "ingredient": [
+    {
+      "item": "tfcflorae:plant/amanita"
+    },
+    {
+      "item": "tfcflorae:plant/beefsteak_fungus"
+    },
+    {
+      "item": "tfcflorae:plant/birch_polypore"
+    },
+    {
+      "item": "tfcflorae:plant/bitter_oyster"
+    },
+    {
+      "item": "tfcflorae:plant/black_powderpuff"
+    },
+    {
+      "item": "tfcflorae:plant/boletus"
+    },
+    {
+      "item": "tfcflorae:plant/bridal_veil_stinkhorn"
+    },
+    {
+      "item": "tfcflorae:plant/chanterelle"
+    },
+    {
+      "item": "tfcflorae:plant/chlorophos_foxfire"
+    },
+    {
+      "item": "tfcflorae:plant/death_cap"
+    },
+    {
+      "item": "tfcflorae:plant/devils_fingers"
+    },
+    {
+      "item": "tfcflorae:plant/dryads_saddle"
+    },
+    {
+      "item": "tfcflorae:plant/entoloma"
+    },
+    {
+      "item": "tfcflorae:plant/giant_club"
+    },
+    {
+      "item": "tfcflorae:plant/indigo_milk_cap"
+    },
+    {
+      "item": "tfcflorae:plant/lions_mane"
+    },
+    {
+      "item": "tfcflorae:plant/parasol_mushroom"
+    },
+    {
+      "item": "tfcflorae:plant/porcini"
+    },
+    {
+      "item": "tfcflorae:plant/reishi"
+    },
+    {
+      "item": "tfcflorae:plant/shaggy_bracket"
+    },
+    {
+      "item": "tfcflorae:plant/shiitake"
+    },
+    {
+      "item": "tfcflorae:plant/stinkhorn"
+    },
+    {
+      "item": "tfcflorae:plant/sulphur_shelf"
+    },
+    {
+      "item": "tfcflorae:plant/turkey_tail"
+    },
+    {
+      "item": "tfcflorae:plant/weeping_milk_cap"
+    },
+    {
+      "item": "tfcflorae:plant/wood_blewit"
+    },
+    {
+      "item": "tfcflorae:plant/woolly_gomphus"
+    }
+  ],
+  "heat_capacity": 1.0
+}

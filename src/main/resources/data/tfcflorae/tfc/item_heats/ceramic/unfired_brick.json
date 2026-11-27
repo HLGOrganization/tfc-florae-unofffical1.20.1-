@@ -1,0 +1,11 @@
+{
+  "ingredient": [
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired_brick"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired_brick"
+    }
+  ],
+  "heat_capacity": 0.4
+}

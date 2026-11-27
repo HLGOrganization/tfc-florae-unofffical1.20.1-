@@ -1,0 +1,10 @@
+{
+  "ingredient": [
+    {
+      "item": "tfcflorae:ore/small_bog_iron"
+    }
+  ],
+  "heat_capacity": 1.143,
+  "forging_temperature": 921,
+  "welding_temperature": 1228
+}

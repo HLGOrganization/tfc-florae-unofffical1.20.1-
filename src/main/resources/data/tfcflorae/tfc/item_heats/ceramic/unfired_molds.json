@@ -1,0 +1,89 @@
+{
+  "ingredient": [
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/mold/axe_head"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/mold/chisel_head"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/mold/hammer_head"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/mold/hoe_head"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/mold/ingot"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/mold/javelin_head"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/mold/knife_blade"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/mold/mace_head"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/mold/pickaxe_head"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/mold/propick_head"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/mold/saw_blade"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/mold/scythe_blade"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/mold/shovel_head"
+    },
+    {
+      "item": "tfcflorae:ceramic/earthenware/unfired/mold/sword_blade"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/mold/axe_head"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/mold/chisel_head"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/mold/hammer_head"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/mold/hoe_head"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/mold/ingot"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/mold/javelin_head"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/mold/knife_blade"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/mold/mace_head"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/mold/pickaxe_head"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/mold/propick_head"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/mold/saw_blade"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/mold/scythe_blade"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/mold/shovel_head"
+    },
+    {
+      "item": "tfcflorae:ceramic/stoneware/unfired/mold/sword_blade"
+    }
+  ],
+  "heat_capacity": 1.0
+}
