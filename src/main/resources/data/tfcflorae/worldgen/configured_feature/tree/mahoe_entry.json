@@ -21,6 +21,7 @@
     "fallen_log": {
       "Name": "tfcflorae:wood/log/mahoe"
     },
+    "fallen_leaves": "tfcflorae:wood/fallen_leaves/mahoe",
     "bush_log": {
       "Name": "tfcflorae:wood/wood/mahoe",
       "Properties": {

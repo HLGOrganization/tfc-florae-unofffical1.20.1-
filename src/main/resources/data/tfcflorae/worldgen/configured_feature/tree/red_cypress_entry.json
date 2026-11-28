@@ -20,6 +20,7 @@
     "fallen_log": {
       "Name": "tfcflorae:wood/log/red_cypress"
     },
+    "fallen_leaves": "tfcflorae:wood/fallen_leaves/red_cypress",
     "bush_log": {
       "Name": "tfcflorae:wood/wood/red_cypress",
       "Properties": {

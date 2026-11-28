@@ -21,6 +21,7 @@
     "fallen_log": {
       "Name": "tfcflorae:wood/log/messmate"
     },
+    "fallen_leaves": "tfcflorae:wood/fallen_leaves/messmate",
     "bush_log": {
       "Name": "tfcflorae:wood/wood/messmate",
       "Properties": {

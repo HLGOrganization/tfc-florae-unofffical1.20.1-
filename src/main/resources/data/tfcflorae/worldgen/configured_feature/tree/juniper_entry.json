@@ -21,6 +21,7 @@
     "fallen_log": {
       "Name": "tfcflorae:wood/log/juniper"
     },
+    "fallen_leaves": "tfcflorae:wood/fallen_leaves/juniper",
     "bush_log": {
       "Name": "tfcflorae:wood/wood/juniper",
       "Properties": {

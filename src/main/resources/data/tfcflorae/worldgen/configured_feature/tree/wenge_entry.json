@@ -21,6 +21,7 @@
     "fallen_log": {
       "Name": "tfcflorae:wood/log/wenge"
     },
+    "fallen_leaves": "tfcflorae:wood/fallen_leaves/wenge",
     "bush_log": {
       "Name": "tfcflorae:wood/wood/wenge",
       "Properties": {

@@ -21,6 +21,7 @@
     "fallen_log": {
       "Name": "tfcflorae:wood/log/iroko"
     },
+    "fallen_leaves": "tfcflorae:wood/fallen_leaves/iroko",
     "bush_log": {
       "Name": "tfcflorae:wood/wood/iroko",
       "Properties": {

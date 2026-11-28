@@ -21,6 +21,7 @@
     "fallen_log": {
       "Name": "tfcflorae:wood/log/alder"
     },
+    "fallen_leaves": "tfcflorae:wood/fallen_leaves/alder",
     "bush_log": {
       "Name": "tfcflorae:wood/wood/alder",
       "Properties": {

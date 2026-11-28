@@ -21,6 +21,7 @@
     "fallen_log": {
       "Name": "tfcflorae:wood/log/angelim"
     },
+    "fallen_leaves": "tfcflorae:wood/fallen_leaves/angelim",
     "bush_log": {
       "Name": "tfcflorae:wood/wood/angelim",
       "Properties": {

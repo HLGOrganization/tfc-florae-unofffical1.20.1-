@@ -21,6 +21,7 @@
     "fallen_log": {
       "Name": "tfcflorae:wood/log/ginkgo"
     },
+    "fallen_leaves": "tfcflorae:wood/fallen_leaves/ginkgo",
     "bush_log": {
       "Name": "tfcflorae:wood/wood/ginkgo",
       "Properties": {

@@ -21,6 +21,7 @@
     "fallen_log": {
       "Name": "tfcflorae:wood/log/marblewood"
     },
+    "fallen_leaves": "tfcflorae:wood/fallen_leaves/marblewood",
     "bush_log": {
       "Name": "tfcflorae:wood/wood/marblewood",
       "Properties": {

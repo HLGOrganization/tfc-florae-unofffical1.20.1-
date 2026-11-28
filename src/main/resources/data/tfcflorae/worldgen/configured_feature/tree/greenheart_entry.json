@@ -21,6 +21,7 @@
     "fallen_log": {
       "Name": "tfcflorae:wood/log/greenheart"
     },
+    "fallen_leaves": "tfcflorae:wood/fallen_leaves/greenheart",
     "bush_log": {
       "Name": "tfcflorae:wood/wood/greenheart",
       "Properties": {

@@ -21,6 +21,7 @@
     "fallen_log": {
       "Name": "tfcflorae:wood/log/yellow_meranti"
     },
+    "fallen_leaves": "tfcflorae:wood/fallen_leaves/yellow_meranti",
     "bush_log": {
       "Name": "tfcflorae:wood/wood/yellow_meranti",
       "Properties": {

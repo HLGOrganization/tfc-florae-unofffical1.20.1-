@@ -21,6 +21,7 @@
     "fallen_log": {
       "Name": "tfcflorae:wood/log/purpleheart"
     },
+    "fallen_leaves": "tfcflorae:wood/fallen_leaves/purpleheart",
     "bush_log": {
       "Name": "tfcflorae:wood/wood/purpleheart",
       "Properties": {

@@ -21,6 +21,7 @@
     "fallen_log": {
       "Name": "tfcflorae:wood/log/purple_jacaranda"
     },
+    "fallen_leaves": "tfcflorae:wood/fallen_leaves/purple_jacaranda",
     "bush_log": {
       "Name": "tfcflorae:wood/wood/purple_jacaranda",
       "Properties": {

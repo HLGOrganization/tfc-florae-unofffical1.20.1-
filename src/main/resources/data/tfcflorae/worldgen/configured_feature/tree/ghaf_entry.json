@@ -20,6 +20,7 @@
     "fallen_log": {
       "Name": "tfcflorae:wood/log/ghaf"
     },
+    "fallen_leaves": "tfcflorae:wood/fallen_leaves/ghaf",
     "bush_log": {
       "Name": "tfcflorae:wood/wood/ghaf",
       "Properties": {
