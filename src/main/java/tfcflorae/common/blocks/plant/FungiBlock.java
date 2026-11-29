@@ -67,37 +67,66 @@ public abstract class FungiBlock extends TFCBushBlock {
       this.registerDefaultState(stateDefinition);
    }
 
-   public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-      if (this.plantTFCF.getSporeColor() != -1
-         && level.getRawBrightness(pos, 0) > 9
-         && (
-            Calendars.get(level).getCalendarMonthOfYear().getSeason() == Season.SUMMER
-               || Calendars.get(level).getCalendarMonthOfYear().getSeason() == Season.FALL
-         )) {
-         int i = pos.getX();
-         int j = pos.getY();
-         int k = pos.getZ();
-         MutableBlockPos mutablePos = new MutableBlockPos();
-         int sporeSpread = this.plantTFCF.getSporeSpread();
+   /** 平均每多少次 animateTick 才真冒一次孢子；调小 = 更密。 */
+   public static final int SPORE_TICK_CHANCE = 6;
 
-         for (int l = 0; l <= sporeSpread + random.nextInt(3); l++) {
-            mutablePos.set(
-               i + Mth.nextInt(random, -sporeSpread, sporeSpread), j - random.nextInt(sporeSpread), k + Mth.nextInt(random, -sporeSpread, sporeSpread)
+   /** 一次最多冒几颗（1 ~ 本值）。 */
+   private static final int SPORE_MAX_COUNT = 2;
+
+   /** 孢子水平散布半径上限（格）。原来直接用 sporeSpread，最大 6 格。 */
+   private static final int SPORE_MAX_RADIUS = 3;
+
+   /**
+    * 菌类孢子粒子。四种菌方块（{@link FungiBlock} / {@link FungiEpiphyteBlock} /
+    * {@link FungiEpiphyteSolidBlock} / {@link FungiEpiphyteCeilingBlock}）共用这一份实现，
+    * 别再各自复制一份 —— 之前的四份副本一字不差，改密度要改四处，改漏一处就会出现
+    * 「有的菌还在下粒子雨」。
+    * <p>
+    * 密度：旧实现是 {@code for (l = 0; l <= sporeSpread + rand(3); l++)}，即每次
+    * animateTick 冒 {@code sporeSpread+1 ~ sporeSpread+3} 颗（spread=2 时 3~5 颗、
+    * spread=6 时 7~9 颗），配合 500~1000 tick 的寿命，单株就有上千颗粒子悬在空中。
+    * 现在先过一道 1/{@link #SPORE_TICK_CHANCE} 的概率闸，每次只冒 1~2 颗。
+    */
+   public static void spawnSpores(BlockState state, Level level, BlockPos pos, RandomSource random, TFCFPlant plant) {
+      if (plant == null || plant.getSporeColor() == -1) {
+         return;
+      }
+      if (level.getRawBrightness(pos, 0) <= 9) {
+         return;
+      }
+      final Season season = Calendars.get(level).getCalendarMonthOfYear().getSeason();
+      if (season != Season.SUMMER && season != Season.FALL) {
+         return;
+      }
+      if (random.nextInt(SPORE_TICK_CHANCE) != 0) {
+         return;
+      }
+
+      final int i = pos.getX();
+      final int j = pos.getY();
+      final int k = pos.getZ();
+      final int radius = Mth.clamp(plant.getSporeSpread(), 1, SPORE_MAX_RADIUS);
+      final MutableBlockPos mutablePos = new MutableBlockPos();
+
+      for (int l = 0; l < 1 + random.nextInt(SPORE_MAX_COUNT); l++) {
+         mutablePos.set(i + Mth.nextInt(random, -radius, radius), j - random.nextInt(radius + 1), k + Mth.nextInt(random, -radius, radius));
+         BlockState blockstate = level.getBlockState(mutablePos);
+         if (!blockstate.isCollisionShapeFullBlock(level, mutablePos)) {
+            level.addParticle(
+               new BlockParticleOption((ParticleType)TFCFParticles.FALLING_SPORE.get(), state),
+               (double)mutablePos.getX() + random.nextDouble(),
+               (double)mutablePos.getY() + random.nextDouble(),
+               (double)mutablePos.getZ() + random.nextDouble(),
+               0.0,
+               0.0,
+               0.0
             );
-            BlockState blockstate = level.getBlockState(mutablePos);
-            if (!blockstate.isCollisionShapeFullBlock(level, mutablePos)) {
-               level.addParticle(
-                  new BlockParticleOption((ParticleType)TFCFParticles.FALLING_SPORE.get(), state),
-                  (double)mutablePos.getX() + random.nextDouble(),
-                  (double)mutablePos.getY() + random.nextDouble(),
-                  (double)mutablePos.getZ() + random.nextDouble(),
-                  0.0,
-                  0.0,
-                  0.0
-               );
-            }
          }
       }
+   }
+
+   public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+      spawnSpores(state, level, pos, random, this.plantTFCF);
    }
 
    protected boolean mayPlaceOn(BlockState state, BlockGetter level, BlockPos pos) {

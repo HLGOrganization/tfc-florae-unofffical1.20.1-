@@ -44,36 +44,7 @@ public abstract class FungiEpiphyteBlock extends EpiphytePlantBlock {
    }
 
    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-      if (this.plantTFCF.getSporeColor() != -1
-         && level.getRawBrightness(pos, 0) > 9
-         && (
-            Calendars.get(level).getCalendarMonthOfYear().getSeason() == Season.SUMMER
-               || Calendars.get(level).getCalendarMonthOfYear().getSeason() == Season.FALL
-         )) {
-         int i = pos.getX();
-         int j = pos.getY();
-         int k = pos.getZ();
-         MutableBlockPos mutablePos = new MutableBlockPos();
-         int sporeSpread = this.plantTFCF.getSporeSpread();
-
-         for (int l = 0; l <= sporeSpread + random.nextInt(3); l++) {
-            mutablePos.set(
-               i + Mth.nextInt(random, -sporeSpread, sporeSpread), j - random.nextInt(sporeSpread), k + Mth.nextInt(random, -sporeSpread, sporeSpread)
-            );
-            BlockState blockstate = level.getBlockState(mutablePos);
-            if (!blockstate.isCollisionShapeFullBlock(level, mutablePos)) {
-               level.addParticle(
-                  new BlockParticleOption((ParticleType)TFCFParticles.FALLING_SPORE.get(), state),
-                  (double)mutablePos.getX() + random.nextDouble(),
-                  (double)mutablePos.getY() + random.nextDouble(),
-                  (double)mutablePos.getZ() + random.nextDouble(),
-                  0.0,
-                  0.0,
-                  0.0
-               );
-            }
-         }
-      }
+      FungiBlock.spawnSpores(state, level, pos, random, this.plantTFCF);
    }
 
    public void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
