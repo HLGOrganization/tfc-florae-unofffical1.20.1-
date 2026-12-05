@@ -23,19 +23,19 @@
       },
       {
         "replace": "tfc:grass/silt",
-        "with": "tfcflorae:dirt/bog_iron"
+        "with": "tfcflorae:grass/bog_iron"
       },
       {
         "replace": "tfc:grass/loam",
-        "with": "tfcflorae:dirt/bog_iron"
+        "with": "tfcflorae:grass/bog_iron"
       },
       {
         "replace": "tfc:grass/sandy_loam",
-        "with": "tfcflorae:dirt/bog_iron"
+        "with": "tfcflorae:grass/bog_iron"
       },
       {
         "replace": "tfc:grass/silty_loam",
-        "with": "tfcflorae:dirt/bog_iron"
+        "with": "tfcflorae:grass/bog_iron"
       },
       {
         "replace": "tfc:mud/silt",
