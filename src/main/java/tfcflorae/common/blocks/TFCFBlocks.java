@@ -66,7 +66,6 @@ import net.minecraft.world.level.block.AmethystBlock;
 import net.minecraft.world.level.block.AmethystClusterBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.BuddingAmethystBlock;
 import net.minecraft.world.level.block.FlowerPotBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
@@ -427,15 +426,21 @@ public final class TFCFBlocks {
          ),
       TFCCreativeTabs.ORES
    );
+   // 芽方块字段声明在下面，所以这里必须写 `TFCFBlocks.` 前缀：简单名会被 javac 判为“非法向前引用”（JLS 8.3.3）。
+   // lambda 内部的读取发生在 randomTick 时，那时静态初始化早已完成，拿到的不会是 null。
    public static final RegistryObject<Block> GLOWSTONE_BUDDING = register(
       "crystal/budding/glowstone",
-      () -> new BuddingAmethystBlock(
+      () -> new TFCFBuddingCrystalBlock(
             net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_YELLOW).requiresCorrectToolForDrops()
                .randomTicks()
                .strength(1.5F)
                .sound(SoundType.AMETHYST)
                .requiresCorrectToolForDrops()
-               .lightLevel(state -> 15)
+               .lightLevel(state -> 15),
+            () -> TFCFBlocks.SMALL_GLOWSTONE_BUD.get(),
+            () -> TFCFBlocks.MEDIUM_GLOWSTONE_BUD.get(),
+            () -> TFCFBlocks.LARGE_GLOWSTONE_BUD.get(),
+            () -> TFCFBlocks.GLOWSTONE_CLUSTER.get()
          ),
       TFCCreativeTabs.ORES
    );
@@ -510,18 +515,23 @@ public final class TFCFBlocks {
             TFCCreativeTabs.ORES
          )
    );
+   // 同上：四个芽方块的 map 声明在后面，必须用 `TFCFBlocks.` 限定名绕过“非法向前引用”。
    public static final Map<Gem, RegistryObject<Block>> BUDDING_CRYSTAL = Helpers.mapOfKeys(
       Gem.class,
       gem -> gem == net.dries007.tfc.common.blocks.Gem.AMETHYST || gem == net.dries007.tfc.common.blocks.Gem.RUBY,
       gem -> register(
             "crystal/budding/" + gem.name(),
-            () -> new BuddingAmethystBlock(
+            () -> new TFCFBuddingCrystalBlock(
                   net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().mapColor(TFCFHelpers.gemColor(gem)).requiresCorrectToolForDrops()
                      .randomTicks()
                      .strength(1.5F)
                      .sound(SoundType.AMETHYST)
                      .lightLevel(state -> 5)
-                     .requiresCorrectToolForDrops()
+                     .requiresCorrectToolForDrops(),
+                  () -> TFCFBlocks.SMALL_BUD_CRYSTAL.get(gem).get(),
+                  () -> TFCFBlocks.MEDIUM_BUD_CRYSTAL.get(gem).get(),
+                  () -> TFCFBlocks.LARGE_BUD_CRYSTAL.get(gem).get(),
+                  () -> TFCFBlocks.CLUSTER_CRYSTAL.get(gem).get()
                ),
             TFCCreativeTabs.ORES
          )
