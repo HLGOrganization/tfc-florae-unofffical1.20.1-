@@ -5,7 +5,6 @@
     },
     "count": 5
   },
-  "amount_to_consume": 1,
   "click_sound": "tfc:item.knapping.clay",
   "consume_after_complete": true,
   "use_disabled_texture": true,

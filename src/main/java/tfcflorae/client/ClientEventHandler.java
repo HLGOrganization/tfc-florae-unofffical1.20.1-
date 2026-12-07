@@ -103,6 +103,22 @@ public class ClientEventHandler {
                         (stack, level, entity, unused) -> stack.hasTag() ? 1.0F : 0.0F
                      )
                );
+            // 大缸的物品模型定义了 "tfc:sealed" 覆盖（与 TFC 的 ceramic/large_vessel 一致），
+            // 但 TFC 只在它自己那批大缸上注册了这个 ItemProperty：
+            //   ClientEventHandler#clientSetup:
+            //   Stream.of(TFCBlocks.LARGE_VESSEL, TFCBlocks.GLAZED_LARGE_VESSELS.values())
+            //       .forEach(v -> ItemProperties.register(v.get().asItem(), Helpers.identifier("sealed"), ...));
+            // 不注册的话 ItemProperties.getProperty 返回 null，predicate 永远解析为 0，
+            // 于是封盖后的大缸物品图标一直是「开盖」贴图。
+            TFCFBlocks.CLAY_LARGE_VESSELS
+               .values()
+               .forEach(
+                  reg -> ItemProperties.register(
+                        ((Block)reg.get()).asItem(),
+                        Helpers.identifier("sealed"),
+                        (stack, level, entity, unused) -> stack.hasTag() ? 1.0F : 0.0F
+                     )
+               );
          }
       );
       RenderType solid = RenderType.solid();

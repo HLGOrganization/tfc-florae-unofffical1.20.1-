@@ -1,0 +1,4 @@
+{
+  "__comment__": "陶锅方块物品的图标：直接用 TFC 的 tfc:item/pot（= 篝火锅的 16x16 图标），与 tfc:pot 方块物品一致。",
+  "parent": "tfc:item/pot"
+}

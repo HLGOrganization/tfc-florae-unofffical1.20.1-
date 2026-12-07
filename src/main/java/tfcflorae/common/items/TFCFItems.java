@@ -95,6 +95,13 @@ public final class TFCFItems {
    public static final RegistryObject<Item> HUMUS_MUD_BRICK = register("mud_brick/humus", TFCCreativeTabs.DECORATIONS);
    public static final Map<Clay, RegistryObject<Item>> CLAY_BALLS = clayBallMapper();
    public static final Map<Clay, RegistryObject<Item>> CLAY_ITEMS = clayItemMapper();
+   /**
+    * 已烧制的陶锅物品（{@code tfcflorae:ceramic/<clay>/fired/pot}）。
+    * 与 TFC 的 {@code tfc:ceramic/pot} 对应：它是"物品"，方块形态另外注册在
+    * {@link TFCFBlocks#CLAY_POTS}（{@code tfcflorae:ceramic/<clay>/pot}）。
+    * 单独成表是因为 clayItemMapper 里所有键都写同一个 clay，取值只剩最后一条。
+    */
+   public static final Map<Clay, RegistryObject<Item>> CLAY_POTS = clayPotMapper();
    public static final Map<Clay, Map<DyeColor, RegistryObject<Item>>> CLAY_VESSELS = clayVesselMapper();
    public static final Map<Clay, Map<ItemType, RegistryObject<Item>>> CLAY_MOLDS = clayMoldMapper();
    public static final Map<Variant, RegistryObject<Item>> SOIL_PILE_TFC = Helpers.mapOfKeys(
@@ -163,7 +170,7 @@ public final class TFCFItems {
                )
             );
             Map.put(clay, register("ceramic/" + clayName + "/unfired/pot", TFCCreativeTabs.MISC));
-            Map.put(clay, register("ceramic/" + clayName + "/fired/pot", TFCCreativeTabs.MISC));
+            // 已烧制的锅改由 clayPotMapper 注册（并保留 clay -> item 的映射），否则会重复注册。
             Map.put(clay, register("ceramic/" + clayName + "/unfired/spindle_head", TFCCreativeTabs.MISC));
             Map.put(clay, register("ceramic/" + clayName + "/fired/spindle_head", TFCCreativeTabs.MISC));
             Map.put(clay, register("ceramic/" + clayName + "/unfired/vessel", TFCCreativeTabs.MISC));
@@ -174,6 +181,19 @@ public final class TFCFItems {
                )
             );
             Map.put(clay, register("ceramic/" + clayName + "/unfired/large_vessel", TFCCreativeTabs.MISC));
+         }
+      }
+
+      return Map;
+   }
+
+   private static Map<Clay, RegistryObject<Item>> clayPotMapper() {
+      Map<Clay, RegistryObject<Item>> Map = new HashMap<>();
+
+      for (Clay clay : Clay.values()) {
+         if (!clay.hasRock()) {
+            String clayName = clay.getSerializedName().toLowerCase(Locale.ROOT);
+            Map.put(clay, register("ceramic/" + clayName + "/fired/pot", TFCCreativeTabs.MISC));
          }
       }
 

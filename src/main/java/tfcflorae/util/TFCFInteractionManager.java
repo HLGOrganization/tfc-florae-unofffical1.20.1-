@@ -1,6 +1,5 @@
 package tfcflorae.util;
 
-import java.util.function.Supplier;
 import net.dries007.tfc.common.blocks.DirectionPropertyBlock;
 import net.dries007.tfc.util.BlockItemPlacement;
 import net.dries007.tfc.util.Helpers;
@@ -19,29 +18,18 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import tfcflorae.common.TFCFTags;
 import tfcflorae.common.blocks.TFCFBlocks;
 import tfcflorae.common.blocks.rock.MineralSheetBlock;
-import tfcflorae.common.container.TFCFContainerProviders;
 
 public final class TFCFInteractionManager {
    public TFCFInteractionManager() {
    }
 
    public static void init() {
-      // 与 TFC 完全一致：一个 knapping 交互，覆盖所有可打制物品。
-      // 具体用哪个 KnappingType 由 TFC 的 KnappingType.get(Player) 依据主手物品决定，
-      // 数量门槛取该 KnappingType 的 amountToConsume（陶土 5 / 燧石 2）。
-      InteractionManager.register(
-         Ingredient.of(TFCFTags.Items.KNAPPING_ANY),
-         false,
-         true,
-         InteractionManager.createKnappingInteraction(
-            (stack, player) ->
-            {
-               final net.dries007.tfc.util.KnappingType type = net.dries007.tfc.util.KnappingType.get(player);
-               return type != null && stack.getCount() >= type.amountToConsume();
-            },
-            TFCFContainerProviders.KNAPPING
-         )
-      );
+      // 打制（knapping）不再注册自己的交互：TFC 的 InteractionManager 已经为
+      // 标签 tfc:any_knapping（本模组通过 data/tfc/tags/items/any_knapping.json 追加了
+      // 陶土/瓷器黏土与自定义岩石石子）注册了唯一的入口，门槛由
+      // KnappingType.inputItem（ItemStackIngredient.test → count >= input.count）决定。
+      // 旧实现是这里再注册一份，并用 amountToConsume 当门槛 —— 与 TFC 的 count 语义不同，
+      // 且 tfcflorae:knapping_any 这个标签根本不存在（空 Ingredient），属于永远不会命中的死代码。
       InteractionManager.register(
          Ingredient.of(TFCFTags.Items.MINERAL_SHEETS),
          false,

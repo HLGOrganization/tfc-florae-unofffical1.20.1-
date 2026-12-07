@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Map;
 import javax.annotation.Nonnull;
+import net.dries007.tfc.common.blockentities.AbstractFirepitBlockEntity;
+import net.dries007.tfc.common.blockentities.FirepitBlockEntity;
 import net.dries007.tfc.common.blocks.TFCBlocks;
 import net.dries007.tfc.common.blocks.rock.LooseRockBlock;
 import net.dries007.tfc.common.blocks.rock.Rock;
@@ -14,10 +16,12 @@ import net.dries007.tfc.common.blocks.soil.SoilBlockType.Variant;
 import net.dries007.tfc.common.blocks.wood.TFCSaplingBlock;
 import net.dries007.tfc.util.EnvironmentHelpers;
 import net.dries007.tfc.util.Helpers;
+import net.dries007.tfc.util.advancements.TFCAdvancements;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.metadata.pack.PackMetadataSection;
 import net.minecraft.server.packs.repository.PackSource;
@@ -115,6 +119,33 @@ public class TFCFForgeEventHandler {
       BlockPos pos = event.getPos();
       BlockState state = level.getBlockState(pos);
       Block block = state.getBlock();
+
+      // 把本模组的陶锅放到篝火上。
+      // TFC 的 FirepitBlock#use 用 `stack.getItem() == TFCItems.POT.get()` 硬编码判断"锅"，
+      // 既不查标签也不查类，所以我们的陶锅物品永远进不了那条分支 —— 右键会落到
+      // "打开篝火 GUI" 的 else 里，玩家看到的就是"锅放不上去"。
+      // 这里在 RightClickBlock 事件层先接管（与 TFC 自己在同类事件里处理书与讲台的方式一致），
+      // 然后用 TFC 的 AbstractFirepitBlockEntity.convertTo 完成方块替换：物品栏、灰烬、
+      // lit/smoke_level/axis 全部由 TFC 复制，和原版放大缸/放锅走的是同一条路径。
+      if (event.getHand() == InteractionHand.MAIN_HAND
+         && Helpers.isBlock(state, TFCBlocks.FIREPIT.get())
+         && event.getEntity() != null) {
+         final Block potBlock = TFCFBlocks.potBlockFor(event.getItemStack());
+         if (potBlock != null && level.getBlockEntity(pos) instanceof FirepitBlockEntity firepit) {
+            if (!level.isClientSide) {
+               AbstractFirepitBlockEntity.convertTo(level, pos, state, firepit, potBlock);
+               if (event.getEntity() instanceof ServerPlayer serverPlayer) {
+                  TFCAdvancements.FIREPIT_CREATED.trigger(serverPlayer, potBlock.defaultBlockState());
+               }
+               if (!event.getEntity().isCreative()) {
+                  event.getItemStack().shrink(1);
+               }
+            }
+            event.setCancellationResult(InteractionResult.SUCCESS);
+            event.setCanceled(true);
+            return;
+         }
+      }
 
       // Create's tree fertilizer grows trees in a temporary PlacementSimulationServerLevel.
       // TFC's tree features need the real ServerLevel (and its chunk data/template manager),

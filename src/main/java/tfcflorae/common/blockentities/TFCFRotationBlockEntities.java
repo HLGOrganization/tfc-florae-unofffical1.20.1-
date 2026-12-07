@@ -58,6 +58,7 @@ public final class TFCFRotationBlockEntities
         extendTickCounter();
         extendRockAnvils();
         extendLargeVessels();
+        extendPots();
         extendChiseledBookshelves();
         extendSoilBlockEntity();
     }
@@ -102,6 +103,32 @@ public final class TFCFRotationBlockEntities
       catch (Throwable t)
       {
          LOGGER.error("TFCFlorae: could not extend the TFC large vessel block entity type", t);
+      }
+   }
+
+   /**
+    * 陶锅方块用 TFC 的 PotBlock + TFCBlockEntities.POT。
+    * <p>
+    * 这一条不只是「让 getBlockEntity 不返回 null」：1.20.1 的
+    * {@code LevelChunk$BoundTickingBlockEntity#tick} 会先判 {@code type.isValid(state)}，
+    * 不通过就直接跳过 ticker（只在日志里留一条 "invalid for ticking"），
+    * 而锅的烹饪/燃烧完全靠 {@code AbstractFirepitBlockEntity#serverTick}。
+    * 所以 validBlocks 里必须有我们的锅方块，否则锅放上去永远烧不开。
+    */
+   private static void extendPots()
+   {
+      try
+      {
+         final Set<Block> extra = new HashSet<>();
+         for (RegistryObject<Block> reg : TFCFBlocks.CLAY_POTS.values())
+         {
+            extra.add(reg.get());
+         }
+         addBlocks("pot", TFCBlockEntities.POT.get(), extra);
+      }
+      catch (Throwable t)
+      {
+         LOGGER.error("TFCFlorae: could not extend the TFC pot block entity type", t);
       }
    }
 

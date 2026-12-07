@@ -57,6 +57,8 @@ import net.minecraft.core.Direction.Axis;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.PlaceOnWaterBlockItem;
 import net.minecraft.world.item.Item.Properties;
 import net.minecraft.world.level.BlockGetter;
@@ -926,6 +928,12 @@ public final class TFCFBlocks {
    public static final Map<Clay, RegistryObject<Block>> CLAY_BRICKS = clayBricksMap(Clay.class);
    public static final Map<Clay, DecorationBlockRegistryObject> CLAY_DECO_BLOCKS = clayDecoMap(Clay.class);
    public static final Map<Clay, RegistryObject<Block>> CLAY_LARGE_VESSELS = clayLargeVesselMap(Clay.class);
+   /**
+    * 陶锅的「方块」形态（{@code tfcflorae:ceramic/<clay>/pot}），对应 TFC 的 {@code tfc:pot}。
+    * 物品形态是 {@link TFCFItems#CLAY_POTS}（{@code . . . /fired/pot}），与 TFC 的
+    * {@code tfc:pot} 方块 / {@code tfc:ceramic/pot} 物品是同一套分工。
+    */
+   public static final Map<Clay, RegistryObject<Block>> CLAY_POTS = clayPotMap(Clay.class);
    public static final RegistryObject<Block> SPIDER_EGG = register(
       "spider_cave/spider_egg",
       () -> new EggBlock(
@@ -1237,6 +1245,62 @@ public final class TFCFBlocks {
                                  .noOcclusion()
                            )
                            .blockEntity(net.dries007.tfc.common.blockentities.TFCBlockEntities.LARGE_VESSEL)
+                     ),
+                  TFCCreativeTabs.MISC
+               )
+            );
+         }
+      }
+
+      return Map;
+   }
+
+   /**
+    * 陶锅物品 → 陶锅方块。不是本模组的陶锅物品时返回 null。
+    * <p>
+    * 用于篝火上「把锅放上去」：TFC 的 {@code FirepitBlock#use} 是
+    * {@code stack.getItem() == TFCItems.POT.get()} 的硬编码判断，标签/类判断都不走，
+    * 所以本模组的锅只能在事件层自己接管（见 TFCFForgeEventHandler#onPlayerRightClickBlock）。
+    */
+   @Nullable
+   public static Block potBlockFor(ItemStack stack) {
+      if (stack.isEmpty()) {
+         return null;
+      }
+      for (Map.Entry<Clay, RegistryObject<Block>> entry : CLAY_POTS.entrySet()) {
+         final RegistryObject<Block> block = entry.getValue();
+         final RegistryObject<Item> item = TFCFItems.CLAY_POTS.get(entry.getKey());
+         if (block != null && block.isPresent() && item != null && item.isPresent() && stack.is(item.get())) {
+            return block.get();
+         }
+      }
+      return null;
+   }
+
+   private static Map<Clay, RegistryObject<Block>> clayPotMap(Class<Clay> enumClass) {
+      Map<Clay, RegistryObject<Block>> Map = new HashMap<>();
+
+      for (Clay clay : Clay.values()) {
+         if (!clay.hasRock()) {
+            Map.put(
+               clay,
+               register(
+                  ("ceramic/" + clay.getSerializedName()).toLowerCase(Locale.ROOT) + "/pot",
+                  () -> new tfcflorae.common.blocks.ceramics.TFCFPotBlock(
+                        ExtendedProperties.of(clay.getMaterialColor())
+                           .strength(0.4F, 0.4F)
+                           .sound(SoundType.NETHER_WART)
+                           .randomTicks()
+                           .noOcclusion()
+                           .lightLevel(TFCFBlocks::lightEmission)
+                           .blockEntity(net.dries007.tfc.common.blockentities.TFCBlockEntities.POT)
+                           .pathType(BlockPathTypes.DAMAGE_FIRE)
+                           .adjacentPathType(BlockPathTypes.DANGER_FIRE)
+                           .<net.dries007.tfc.common.blockentities.AbstractFirepitBlockEntity<?>>ticks(
+                              net.dries007.tfc.common.blockentities.AbstractFirepitBlockEntity::serverTick,
+                              net.dries007.tfc.common.blockentities.AbstractFirepitBlockEntity::clientTick
+                           ),
+                        () -> TFCFItems.CLAY_POTS.get(clay).get()
                      ),
                   TFCCreativeTabs.MISC
                )

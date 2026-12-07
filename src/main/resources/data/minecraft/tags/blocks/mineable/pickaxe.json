@@ -1532,6 +1532,7 @@
     "tfcflorae:ceramic/earthenware/brick_wall",
     "tfcflorae:ceramic/earthenware/bricks",
     "tfcflorae:ceramic/earthenware/fired/large_vessel",
+    "tfcflorae:ceramic/earthenware/pot",
     "tfcflorae:ceramic/fire_bricks/brick_slab",
     "tfcflorae:ceramic/fire_bricks/brick_stairs",
     "tfcflorae:ceramic/fire_bricks/brick_wall",
@@ -1539,6 +1540,7 @@
     "tfcflorae:ceramic/stoneware/brick_stairs",
     "tfcflorae:ceramic/stoneware/brick_wall",
     "tfcflorae:ceramic/stoneware/bricks",
-    "tfcflorae:ceramic/stoneware/fired/large_vessel"
+    "tfcflorae:ceramic/stoneware/fired/large_vessel",
+    "tfcflorae:ceramic/stoneware/pot"
   ]
 }
