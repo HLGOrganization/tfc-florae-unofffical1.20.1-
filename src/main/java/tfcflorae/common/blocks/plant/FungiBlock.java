@@ -35,6 +35,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.common.Tags.Blocks;
 import net.minecraftforge.registries.RegistryObject;
+import tfcflorae.Config;
 import tfcflorae.client.particle.TFCFParticles;
 import tfcflorae.common.blocks.TFCFBlocks;
 import tfcflorae.common.blocks.soil.TFCFSoil;
@@ -152,11 +153,12 @@ public abstract class FungiBlock extends TFCBushBlock {
          // 第一步：AGE 生长。四种菌共用这一套 AGE 属性，地面蘑菇保留它（还能长到下一阶段）。
          state = (BlockState)state.setValue(AGE, Math.min((Integer)state.getValue(AGE) + 1, 3));
 
-         // 第二步：蔓延（原版 MushroomBlock 逻辑）—— 只给附生菌。
-         // 地面蘑菇（BlockType.FUNGI）不蔓延是有意为之：不再向外放新蘑菇方块，
-         // 也不再执行下面的「菌丝转化」（把脚下 ROOTED_BOG_IRON / BOG_IRON 改成
-         // MYCELIUM_BOG_IRON、把土改成菌丝土）。菌丝转化原本就是每次判定成功都跑、
-         // 与「有没有真的长出蘑菇」无关，所以它同样属于向外扩散行为，一并停掉。
+         // 第二步：蔓延（原版 MushroomBlock 逻辑）—— 是否执行由 canSpread() 决定。
+         // 地面蘑菇（BlockType.FUNGI）受配置项 server.fungiSpread 控制：默认 true = 会蔓延，
+         // 也会执行下面的「菌丝转化」（把脚下 ROOTED_BOG_IRON / BOG_IRON 改成
+         // MYCELIUM_BOG_IRON、把土改成菌丝土）；设成 false 就两者一起停掉，只保留 AGE 生长。
+         // 菌丝转化原本就是每次判定成功都跑、与「有没有真的长出蘑菇」无关，所以它同样属于
+         // 向外扩散行为，跟蔓延共用一个开关。
          // 注意：附生菌根本不经过这里 —— FungiEpiphyteBlock / FungiEpiphyteSolidBlock
          // 继承 TFC 的 EpiphytePlantBlock、FungiEpiphyteCeilingBlock 继承 PlantBlock，
          // 各自持有一份 randomTick 副本，只共用静态的 spawnSpores。保留这个 type 判定，
@@ -224,13 +226,22 @@ public abstract class FungiBlock extends TFCBushBlock {
    /**
     * 是否允许「蔓延」：向外长出新蘑菇 + 把脚下土壤 / 沼铁转成菌丝。
     * <p>
-    * 地面蘑菇（{@link TFCFPlant.BlockType#FUNGI}）返回 false —— 有意不蔓延，只保留 AGE 生长。
+    * 地面蘑菇（{@link TFCFPlant.BlockType#FUNGI}）由配置项
+    * {@code server.fungiSpread}（{@link Config.Server#fungiSpread}）控制 —— 默认 {@code true}
+    * （即硬编码关掉蔓延之前的行为：会蔓延、会做菌丝转化），改 {@code false} 就只剩 AGE 生长。
+    * (Ground fungi are controlled by the {@code server.fungiSpread} config, default {@code true}.)
+    * <p>
     * 附生菌那一族（{@code FUNGI_EPIPHYTE} / {@code FUNGI_EPIPHYTE_SOLID} /
     * {@code FUNGI_EPIPHYTE_HANGING}）在各自的子类里有独立的 randomTick，本来就不走这里；
-    * 这里返回 true 只是保持「非地面蘑菇的默认行为 = 蔓延」，避免以后改注册时静默丢功能。
+    * 这里返回 true 只是保持「非地面蘑菇的默认行为 = 蔓延」，且不受那个开关影响。
     */
    protected boolean canSpread() {
-      return this.plantTFCF == null || this.plantTFCF.type != TFCFPlant.BlockType.FUNGI;
+      // 类型守卫：只有地面蘑菇受配置开关控制；附生菌永远走原逻辑
+      if (this.plantTFCF != null && this.plantTFCF.type == TFCFPlant.BlockType.FUNGI) {
+         return Config.SERVER.fungiSpread.get();
+      }
+
+      return true;
    }
 
    public boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {

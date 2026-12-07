@@ -16,6 +16,8 @@ import tfcflorae.common.blocks.wood.TFCFWood;
 
 public class Config {
    public static final Config COMMON = register(Type.COMMON, Config::new);
+   /** SERVER 配置，见文件末尾的 {@link Server}。 */
+   public static final Server SERVER = register(Type.SERVER, Server::new);
    public final BooleanValue enableDebug;
    public final BooleanValue enableDunes;
    public final BooleanValue enableSandLayers;
@@ -141,5 +143,38 @@ public class Config {
             "Mean temperature over the last 24 days, at which foliage will \"decay\" for it to later return to normal, when the temperature rises past the set threshold value."
          )
          .defineInRange("foliageDecayThreshold", -4.0, -20.0, 30.0);
+   }
+
+   /**
+    * SERVER 配置。
+    * <p>
+    * 写入位置：<b>{@code <游戏目录>/saves/<世界存档>/serverconfig/tfcflorae-server.toml}</b>
+    * （Forge 47.x：{@code ServerLifecycleHooks.SERVERCONFIG} = {@code LevelResource("serverconfig")}，
+    * SERVER 配置是<b>每个世界存档一份</b>，不在 {@code config/} 下；{@code config/} 只放 COMMON / CLIENT）。
+    * 文件不存在时会先用 {@code defaultconfigs/tfcflorae-server.toml}（若有），否则由本 spec 生成默认内容。
+    * <p>
+    * 生效时机：世界启动时（server about to start）读盘，值加载后 {@code ConfigValue} 会缓存，
+    * 下一次加载时清缓存；Forge 47.x 没有配置文件监听，所以改完必须退出世界重进（或重启游戏）。
+    */
+   public static final class Server {
+      /** 地面蘑菇（{@link tfcflorae.common.blocks.plant.TFCFPlant.BlockType#FUNGI}）是否蔓延 + 是否做菌丝转化。 */
+      public final BooleanValue fungiSpread;
+
+      Server(Builder innerBuilder) {
+         Function<String, Builder> builder = name -> innerBuilder.translation("tfcflorae.config.server." + name);
+         innerBuilder.push("server");
+         this.fungiSpread = builder.apply("fungiSpread")
+            .comment(
+               new String[]{
+                  "地面蘑菇是否蔓延（含菌丝转化）。/ Whether ground fungi may spread (including mycelium conversion).",
+                  "true  = 向外长出新蘑菇，并把脚下的土 / 沼铁转成菌丝（默认，即硬编码关掉蔓延之前的行为）。",
+                  "        Grow new mushroom blocks outward and turn dirt / bog iron underneath into mycelium (default; same as before the hard-coded spread disable).",
+                  "false = 不蔓延、不转化，只保留 AGE 生长。/ No spreading and no conversion; AGE growth only.",
+                  "影响范围：仅地面蘑菇（BlockType.FUNGI）。附生菌 / 垂挂菌不走这个开关。/ Scope: ground fungi only; epiphyte and hanging fungi are unaffected.",
+                  "本项是 SERVER 配置，每份世界存档各一份；改完需退回主菜单重进世界（或重启游戏）。/ This is a per-world SERVER config; re-enter the world (or restart) after editing."
+               }
+            )
+            .define("fungiSpread", true);
+      }
    }
 }
