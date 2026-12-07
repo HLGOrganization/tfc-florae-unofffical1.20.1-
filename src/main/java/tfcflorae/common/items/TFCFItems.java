@@ -93,17 +93,52 @@ public final class TFCFItems {
    public static final Map<TFCFWood, RegistryObject<Item>> CHEST_MINECARTS = minecartChestWoodMapper();
    public static final Map<TFCFWood, RegistryObject<Item>> SIGNS = signWoodMapper();
    public static final RegistryObject<Item> HUMUS_MUD_BRICK = register("mud_brick/humus", TFCCreativeTabs.DECORATIONS);
-   public static final Map<Clay, RegistryObject<Item>> CLAY_BALLS = clayBallMapper();
-   public static final Map<Clay, RegistryObject<Item>> CLAY_ITEMS = clayItemMapper();
+   /* ----------------------------------------------------------------------------------------------
+    * 陶瓷物品表
+    *
+    * 规则：**一张表 = 一种物件形态**，key 只有 {@link Clay} 一个维度，所以组合天然唯一，
+    * 不存在「两个维度共用一个 key、后写覆盖前写」的问题。unfired / fired 一律拆成两张表，
+    * 与父模组 TFC 的 UNFIRED_MOLDS / MOLDS、UNFIRED_GLAZED_VESSELS / GLAZED_VESSELS 同构。
+    *
+    * 这里只声明空表，全部由紧随其后的 static 块按拆分前的顺序填充。静态初始化按**文本顺序**
+    * 执行，唯一的填充入口留在原来那四张表（CLAY_ITEMS / CLAY_POTS / CLAY_VESSELS / CLAY_MOLDS）
+    * 所在的声明位置，所以物品注册顺序与拆分前逐条一致（注册表 id、创造模式物品栏排序不变）。
+    * ---------------------------------------------------------------------------------------------- */
+   public static final Map<Clay, RegistryObject<Item>> CLAY_BALLS = new HashMap<>();
+   public static final Map<Clay, RegistryObject<Item>> CLAY_UNFIRED_BRICKS = new HashMap<>();
+   public static final Map<Clay, RegistryObject<Item>> CLAY_FIRED_BRICKS = new HashMap<>();
+   public static final Map<Clay, RegistryObject<Item>> CLAY_UNFIRED_FLOWER_POTS = new HashMap<>();
+   public static final Map<Clay, RegistryObject<Item>> CLAY_UNFIRED_PANS = new HashMap<>();
+   public static final Map<Clay, RegistryObject<Item>> CLAY_UNFIRED_BOWLS = new HashMap<>();
+   public static final Map<Clay, RegistryObject<Item>> CLAY_FIRED_BOWLS = new HashMap<>();
+   public static final Map<Clay, RegistryObject<Item>> CLAY_UNFIRED_JUGS = new HashMap<>();
+   public static final Map<Clay, RegistryObject<Item>> CLAY_FIRED_JUGS = new HashMap<>();
+   public static final Map<Clay, RegistryObject<Item>> CLAY_UNFIRED_POTS = new HashMap<>();
    /**
     * 已烧制的陶锅物品（{@code tfcflorae:ceramic/<clay>/fired/pot}）。
     * 与 TFC 的 {@code tfc:ceramic/pot} 对应：它是"物品"，方块形态另外注册在
     * {@link TFCFBlocks#CLAY_POTS}（{@code tfcflorae:ceramic/<clay>/pot}）。
-    * 单独成表是因为 clayItemMapper 里所有键都写同一个 clay，取值只剩最后一条。
     */
-   public static final Map<Clay, RegistryObject<Item>> CLAY_POTS = clayPotMapper();
-   public static final Map<Clay, Map<DyeColor, RegistryObject<Item>>> CLAY_VESSELS = clayVesselMapper();
-   public static final Map<Clay, Map<ItemType, RegistryObject<Item>>> CLAY_MOLDS = clayMoldMapper();
+   public static final Map<Clay, RegistryObject<Item>> CLAY_POTS = new HashMap<>();
+   public static final Map<Clay, RegistryObject<Item>> CLAY_UNFIRED_SPINDLE_HEADS = new HashMap<>();
+   public static final Map<Clay, RegistryObject<Item>> CLAY_FIRED_SPINDLE_HEADS = new HashMap<>();
+   public static final Map<Clay, RegistryObject<Item>> CLAY_UNFIRED_VESSELS = new HashMap<>();
+   public static final Map<Clay, RegistryObject<Item>> CLAY_FIRED_VESSELS = new HashMap<>();
+   /** 未烧制的大缸物品；烧制后是方块 {@link TFCFBlocks#CLAY_LARGE_VESSELS}，物品由该方块的 BlockItem 提供。 */
+   public static final Map<Clay, RegistryObject<Item>> CLAY_UNFIRED_LARGE_VESSELS = new HashMap<>();
+   public static final Map<Clay, Map<DyeColor, RegistryObject<Item>>> CLAY_UNFIRED_GLAZED_VESSELS = new HashMap<>();
+   public static final Map<Clay, Map<DyeColor, RegistryObject<Item>>> CLAY_FIRED_GLAZED_VESSELS = new HashMap<>();
+   public static final Map<Clay, Map<ItemType, RegistryObject<Item>>> CLAY_UNFIRED_MOLDS = new HashMap<>();
+   public static final Map<Clay, Map<ItemType, RegistryObject<Item>>> CLAY_FIRED_MOLDS = new HashMap<>();
+
+   static {
+      registerClayBalls();
+      registerClayItemFamilies();
+      registerClayPots();
+      registerClayGlazedVessels();
+      registerClayMolds();
+   }
+
    public static final Map<Variant, RegistryObject<Item>> SOIL_PILE_TFC = Helpers.mapOfKeys(
       Variant.class, variant -> register("soil_pile/" + variant.name(), TFCCreativeTabs.EARTH)
    );
@@ -132,33 +167,35 @@ public final class TFCFItems {
    public TFCFItems() {
    }
 
-   private static Map<Clay, RegistryObject<Item>> clayBallMapper() {
-      Map<Clay, RegistryObject<Item>> Map = new HashMap<>();
-
+   /** 每个黏土的黏土球（{@code ceramic/<clay>/clay}）。 */
+   private static void registerClayBalls() {
       for (Clay clay : Clay.values()) {
          if (!clay.hasRock()) {
             String clayName = clay.getSerializedName().toLowerCase(Locale.ROOT);
-            Map.put(clay, register("ceramic/" + clayName + "/clay", TFCCreativeTabs.MISC));
+            CLAY_BALLS.put(clay, register("ceramic/" + clayName + "/clay", TFCCreativeTabs.MISC));
          }
       }
-
-      return Map;
    }
 
-   private static Map<Clay, RegistryObject<Item>> clayItemMapper() {
-      Map<Clay, RegistryObject<Item>> Map = new HashMap<>();
-
+   /**
+    * 每个黏土的 14 件套（砖 / 花盆 / 平底锅 / 碗 / 壶 / 锅 / 纺锤头 / 容器 / 大缸）。
+    * <p>
+    * 顺序 = 注册顺序，别重排。拆分前这里 14 次 {@code put} 全部写同一个 clay 键，
+    * 前 13 条被覆盖，map 里只剩 {@code unfired/large_vessel}；现在一件一表，互不覆盖。
+    * 已烧制的锅不在这里注册（见 {@link #registerClayPots()}）。
+    */
+   private static void registerClayItemFamilies() {
       for (Clay clay : Clay.values()) {
          if (!clay.hasRock()) {
             String clayName = clay.getSerializedName().toLowerCase(Locale.ROOT);
-            Map.put(clay, register("ceramic/" + clayName + "/unfired_brick", TFCCreativeTabs.MISC));
-            Map.put(clay, register("ceramic/" + clayName + "/fired_brick", TFCCreativeTabs.MISC));
-            Map.put(clay, register("ceramic/" + clayName + "/unfired/flower_pot", TFCCreativeTabs.MISC));
-            Map.put(clay, register("ceramic/" + clayName + "/unfired/pan", TFCCreativeTabs.MISC));
-            Map.put(clay, register("ceramic/" + clayName + "/unfired/bowl", TFCCreativeTabs.MISC));
-            Map.put(clay, register("ceramic/" + clayName + "/fired/bowl", TFCCreativeTabs.MISC));
-            Map.put(clay, register("ceramic/" + clayName + "/unfired/jug", TFCCreativeTabs.MISC));
-            Map.put(
+            CLAY_UNFIRED_BRICKS.put(clay, register("ceramic/" + clayName + "/unfired_brick", TFCCreativeTabs.MISC));
+            CLAY_FIRED_BRICKS.put(clay, register("ceramic/" + clayName + "/fired_brick", TFCCreativeTabs.MISC));
+            CLAY_UNFIRED_FLOWER_POTS.put(clay, register("ceramic/" + clayName + "/unfired/flower_pot", TFCCreativeTabs.MISC));
+            CLAY_UNFIRED_PANS.put(clay, register("ceramic/" + clayName + "/unfired/pan", TFCCreativeTabs.MISC));
+            CLAY_UNFIRED_BOWLS.put(clay, register("ceramic/" + clayName + "/unfired/bowl", TFCCreativeTabs.MISC));
+            CLAY_FIRED_BOWLS.put(clay, register("ceramic/" + clayName + "/fired/bowl", TFCCreativeTabs.MISC));
+            CLAY_UNFIRED_JUGS.put(clay, register("ceramic/" + clayName + "/unfired/jug", TFCCreativeTabs.MISC));
+            CLAY_FIRED_JUGS.put(
                clay,
                register(
                   "ceramic/" + clayName + "/fired/jug",
@@ -169,50 +206,50 @@ public final class TFCFItems {
                      ))
                )
             );
-            Map.put(clay, register("ceramic/" + clayName + "/unfired/pot", TFCCreativeTabs.MISC));
-            // 已烧制的锅改由 clayPotMapper 注册（并保留 clay -> item 的映射），否则会重复注册。
-            Map.put(clay, register("ceramic/" + clayName + "/unfired/spindle_head", TFCCreativeTabs.MISC));
-            Map.put(clay, register("ceramic/" + clayName + "/fired/spindle_head", TFCCreativeTabs.MISC));
-            Map.put(clay, register("ceramic/" + clayName + "/unfired/vessel", TFCCreativeTabs.MISC));
-            Map.put(
+            CLAY_UNFIRED_POTS.put(clay, register("ceramic/" + clayName + "/unfired/pot", TFCCreativeTabs.MISC));
+            // 已烧制的锅由 registerClayPots() 注册，这里只留 clay -> unfired/pot 的映射
+            CLAY_UNFIRED_SPINDLE_HEADS.put(clay, register("ceramic/" + clayName + "/unfired/spindle_head", TFCCreativeTabs.MISC));
+            CLAY_FIRED_SPINDLE_HEADS.put(clay, register("ceramic/" + clayName + "/fired/spindle_head", TFCCreativeTabs.MISC));
+            CLAY_UNFIRED_VESSELS.put(clay, register("ceramic/" + clayName + "/unfired/vessel", TFCCreativeTabs.MISC));
+            CLAY_FIRED_VESSELS.put(
                clay,
                register(
                   // 与 TFC 一致：VesselItem 内部固定返回 1（覆写 getMaxStackSize），Properties 不再写 stacksTo
                   "ceramic/" + clayName + "/fired/vessel", (Supplier<Item>)(() -> new VesselItem(new Properties()))
                )
             );
-            Map.put(clay, register("ceramic/" + clayName + "/unfired/large_vessel", TFCCreativeTabs.MISC));
+            CLAY_UNFIRED_LARGE_VESSELS.put(clay, register("ceramic/" + clayName + "/unfired/large_vessel", TFCCreativeTabs.MISC));
          }
       }
-
-      return Map;
    }
 
-   private static Map<Clay, RegistryObject<Item>> clayPotMapper() {
-      Map<Clay, RegistryObject<Item>> Map = new HashMap<>();
-
+   /** 每个黏土的已烧制陶锅物品（{@code ceramic/<clay>/fired/pot}）。 */
+   private static void registerClayPots() {
       for (Clay clay : Clay.values()) {
          if (!clay.hasRock()) {
             String clayName = clay.getSerializedName().toLowerCase(Locale.ROOT);
-            Map.put(clay, register("ceramic/" + clayName + "/fired/pot", TFCCreativeTabs.MISC));
+            CLAY_POTS.put(clay, register("ceramic/" + clayName + "/fired/pot", TFCCreativeTabs.MISC));
          }
       }
-
-      return Map;
    }
 
-   private static Map<Clay, Map<DyeColor, RegistryObject<Item>>> clayVesselMapper() {
-      Map<Clay, Map<DyeColor, RegistryObject<Item>>> Map = new HashMap<>();
-
+   /**
+    * 每个黏土 × 16 种颜色的染色容器：未烧制与已烧制各一张表。
+    * <p>
+    * 拆分前 {@code subMap.put(color, ...)} 被写两次（unfired 然后 fired），
+    * 未烧制的那条被覆盖 —— 现在两张表各留一份。
+    */
+   private static void registerClayGlazedVessels() {
       for (Clay clay : Clay.values()) {
          if (!clay.hasRock()) {
-            Map<DyeColor, RegistryObject<Item>> subMap = new HashMap<>();
+            Map<DyeColor, RegistryObject<Item>> unfired = new HashMap<>();
+            Map<DyeColor, RegistryObject<Item>> fired = new HashMap<>();
 
             for (DyeColor color : DyeColor.values()) {
                String clayName = clay.getSerializedName().toLowerCase(Locale.ROOT);
                String colorName = color.name().toLowerCase(Locale.ROOT);
-               subMap.put(color, register("ceramic/" + clayName + "/unfired/glazed_vessel/" + colorName, TFCCreativeTabs.MISC));
-               subMap.put(
+               unfired.put(color, register("ceramic/" + clayName + "/unfired/glazed_vessel/" + colorName, TFCCreativeTabs.MISC));
+               fired.put(
                   color,
                   register(
                      "ceramic/" + clayName + "/fired/glazed_vessel/" + colorName,
@@ -222,29 +259,34 @@ public final class TFCFItems {
                );
             }
 
-            Map.put(clay, subMap);
+            CLAY_UNFIRED_GLAZED_VESSELS.put(clay, unfired);
+            CLAY_FIRED_GLAZED_VESSELS.put(clay, fired);
          }
       }
-
-      return Map;
    }
 
-   private static Map<Clay, Map<ItemType, RegistryObject<Item>>> clayMoldMapper() {
-      Map<Clay, Map<ItemType, RegistryObject<Item>>> Map = new HashMap<>();
-
+   /**
+    * 每个黏土 × 每种有模具的工具类型：未烧制与已烧制各一张表
+    * （对齐 TFC 的 {@code UNFIRED_MOLDS} / {@code MOLDS}）。
+    * <p>
+    * 拆分前 {@code subMap.put(type, ...)} 被写两次（unfired 然后 fired），
+    * 未烧制的那条被覆盖 —— 现在两张表各留一份。
+    */
+   private static void registerClayMolds() {
       for (Clay clay : Clay.values()) {
          if (!clay.hasRock()) {
-            Map<ItemType, RegistryObject<Item>> subMap = new HashMap<>();
+            Map<ItemType, RegistryObject<Item>> unfired = new HashMap<>();
+            Map<ItemType, RegistryObject<Item>> fired = new HashMap<>();
 
             for (ItemType type : ItemType.values()) {
                if (type.hasMold()) {
                   String clayName = clay.getSerializedName().toLowerCase(Locale.ROOT);
                   String typeName = type.name().toLowerCase(Locale.ROOT);
-                  subMap.put(type, register("ceramic/" + clayName + "/unfired/mold/" + typeName, TFCCreativeTabs.MISC));
+                  unfired.put(type, register("ceramic/" + clayName + "/unfired/mold/" + typeName, TFCCreativeTabs.MISC));
                   // 已烧制的模具必须留默认 Properties（maxStackSize = 64），不要写 .stacksTo(1)。
                   // TFC 的 MoldItem 自己覆写了 getMaxStackSize(ItemStack)：只有 tank 里有金属时返回 1，
                   // 空模具返回 super.getMaxStackSize(stack)（即 64）。写成 stacksTo(1) 会把空模具也锁死成 1。
-                  subMap.put(
+                  fired.put(
                      type,
                      register(
                         "ceramic/" + clayName + "/fired/mold/" + typeName,
@@ -254,11 +296,10 @@ public final class TFCFItems {
                }
             }
 
-            Map.put(clay, subMap);
+            CLAY_UNFIRED_MOLDS.put(clay, unfired);
+            CLAY_FIRED_MOLDS.put(clay, fired);
          }
       }
-
-      return Map;
    }
 
    private static Map<TFCFWood, RegistryObject<Item>> lumberWoodMapper() {
