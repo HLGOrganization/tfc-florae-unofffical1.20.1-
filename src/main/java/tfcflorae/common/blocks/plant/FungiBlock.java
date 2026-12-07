@@ -149,64 +149,88 @@ public abstract class FungiBlock extends TFCBushBlock {
 
    public void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
       if (random.nextDouble() < (Double)TFCConfig.SERVER.plantGrowthChance.get()) {
+         // 第一步：AGE 生长。四种菌共用这一套 AGE 属性，地面蘑菇保留它（还能长到下一阶段）。
          state = (BlockState)state.setValue(AGE, Math.min((Integer)state.getValue(AGE) + 1, 3));
-         int i = 5;
-         int j = 4;
 
-         for (BlockPos blockpos : BlockPos.betweenClosed(pos.offset(-4, -1, -4), pos.offset(4, 1, 4))) {
-            if (level.getBlockState(blockpos).is(this)) {
-               if (--i <= 0) {
+         // 第二步：蔓延（原版 MushroomBlock 逻辑）—— 只给附生菌。
+         // 地面蘑菇（BlockType.FUNGI）不蔓延是有意为之：不再向外放新蘑菇方块，
+         // 也不再执行下面的「菌丝转化」（把脚下 ROOTED_BOG_IRON / BOG_IRON 改成
+         // MYCELIUM_BOG_IRON、把土改成菌丝土）。菌丝转化原本就是每次判定成功都跑、
+         // 与「有没有真的长出蘑菇」无关，所以它同样属于向外扩散行为，一并停掉。
+         // 注意：附生菌根本不经过这里 —— FungiEpiphyteBlock / FungiEpiphyteSolidBlock
+         // 继承 TFC 的 EpiphytePlantBlock、FungiEpiphyteCeilingBlock 继承 PlantBlock，
+         // 各自持有一份 randomTick 副本，只共用静态的 spawnSpores。保留这个 type 判定，
+         // 是为了将来若有附生菌类型改走 FungiBlock.create 时蔓延不会意外消失。
+         if (this.canSpread()) {
+            int i = 5;
+
+            for (BlockPos blockpos : BlockPos.betweenClosed(pos.offset(-4, -1, -4), pos.offset(4, 1, 4))) {
+               if (level.getBlockState(blockpos).is(this)) {
+                  if (--i <= 0) {
+                     return;
+                  }
+               }
+            }
+
+            BlockPos blockpos1 = pos.offset(random.nextInt(3) - 1, random.nextInt(2) - random.nextInt(2), random.nextInt(3) - 1);
+
+            for (int k = 0; k < 4; k++) {
+               if (level.getBlockState(blockpos1).isAir() && state.canSurvive(level, blockpos1)) {
+                  pos = blockpos1;
+               }
+
+               blockpos1 = pos.offset(random.nextInt(3) - 1, random.nextInt(2) - random.nextInt(2), random.nextInt(3) - 1);
+            }
+
+            if (level.getBlockState(blockpos1).isAir() && state.canSurvive(level, blockpos1)) {
+               level.setBlock(blockpos1, state, 2);
+            }
+
+            BlockPos posBelow = pos.below();
+            Block blockBelow = level.getBlockState(posBelow).getBlock();
+            if (blockBelow == TFCFBlocks.ROOTED_BOG_IRON.get() || blockBelow == TFCFBlocks.BOG_IRON.get()) {
+               level.setBlock(posBelow, ((Block)TFCFBlocks.MYCELIUM_BOG_IRON.get()).defaultBlockState(), 3);
+               level.setBlockAndUpdate(pos, this.updateStateWithCurrentMonth(state));
+               return;
+            }
+
+            for (Variant soilVariant : Variant.values()) {
+               if (blockBelow == ((RegistryObject)((Map)TFCBlocks.SOIL.get(SoilBlockType.ROOTED_DIRT)).get(soilVariant)).get()
+                  || blockBelow == ((RegistryObject)((Map)TFCBlocks.SOIL.get(SoilBlockType.DIRT)).get(soilVariant)).get()) {
+                  level.setBlock(posBelow, ((Block)TFCFBlocks.TFCSOIL.get(TFCFSoil.MYCELIUM_DIRT).get(soilVariant).get()).defaultBlockState(), 3);
+                  level.setBlockAndUpdate(pos, this.updateStateWithCurrentMonth(state));
                   return;
                }
             }
-         }
 
-         BlockPos blockpos1 = pos.offset(random.nextInt(3) - 1, random.nextInt(2) - random.nextInt(2), random.nextInt(3) - 1);
-
-         for (int k = 0; k < 4; k++) {
-            if (level.getBlockState(blockpos1).isAir() && state.canSurvive(level, blockpos1)) {
-               pos = blockpos1;
-            }
-
-            blockpos1 = pos.offset(random.nextInt(3) - 1, random.nextInt(2) - random.nextInt(2), random.nextInt(3) - 1);
-         }
-
-         if (level.getBlockState(blockpos1).isAir() && state.canSurvive(level, blockpos1)) {
-            level.setBlock(blockpos1, state, 2);
-         }
-
-         BlockPos posBelow = pos.below();
-         Block blockBelow = level.getBlockState(posBelow).getBlock();
-         if (blockBelow == TFCFBlocks.ROOTED_BOG_IRON.get() || blockBelow == TFCFBlocks.BOG_IRON.get()) {
-            level.setBlock(posBelow, ((Block)TFCFBlocks.MYCELIUM_BOG_IRON.get()).defaultBlockState(), 3);
-            level.setBlockAndUpdate(pos, this.updateStateWithCurrentMonth(state));
-            return;
-         }
-
-         for (Variant soilVariant : Variant.values()) {
-            if (blockBelow == ((RegistryObject)((Map)TFCBlocks.SOIL.get(SoilBlockType.ROOTED_DIRT)).get(soilVariant)).get()
-               || blockBelow == ((RegistryObject)((Map)TFCBlocks.SOIL.get(SoilBlockType.DIRT)).get(soilVariant)).get()) {
-               level.setBlock(posBelow, ((Block)TFCFBlocks.TFCSOIL.get(TFCFSoil.MYCELIUM_DIRT).get(soilVariant).get()).defaultBlockState(), 3);
-               level.setBlockAndUpdate(pos, this.updateStateWithCurrentMonth(state));
-               return;
-            }
-         }
-
-         for (TFCFSoil.TFCFVariant soilVariantx : TFCFSoil.TFCFVariant.values()) {
-         // TFE 变体只在多石土一族注册，TFCFSOIL 里没有它们
-         if (soilVariantx.isTfeOnly()) {
-            continue;
-         }
-            if (blockBelow == TFCFBlocks.TFCFSOIL.get(TFCFSoil.ROOTED_DIRT).get(soilVariantx).get()
-               || blockBelow == TFCFBlocks.TFCFSOIL.get(TFCFSoil.DIRT).get(soilVariantx).get()) {
-               level.setBlock(posBelow, ((Block)TFCFBlocks.TFCFSOIL.get(TFCFSoil.MYCELIUM_DIRT).get(soilVariantx).get()).defaultBlockState(), 3);
-               level.setBlockAndUpdate(pos, this.updateStateWithCurrentMonth(state));
-               return;
+            for (TFCFSoil.TFCFVariant soilVariantx : TFCFSoil.TFCFVariant.values()) {
+               // TFE 变体只在多石土一族注册，TFCFSOIL 里没有它们
+               if (soilVariantx.isTfeOnly()) {
+                  continue;
+               }
+               if (blockBelow == TFCFBlocks.TFCFSOIL.get(TFCFSoil.ROOTED_DIRT).get(soilVariantx).get()
+                  || blockBelow == TFCFBlocks.TFCFSOIL.get(TFCFSoil.DIRT).get(soilVariantx).get()) {
+                  level.setBlock(posBelow, ((Block)TFCFBlocks.TFCFSOIL.get(TFCFSoil.MYCELIUM_DIRT).get(soilVariantx).get()).defaultBlockState(), 3);
+                  level.setBlockAndUpdate(pos, this.updateStateWithCurrentMonth(state));
+                  return;
+               }
             }
          }
       }
 
       level.setBlockAndUpdate(pos, this.updateStateWithCurrentMonth(state));
+   }
+
+   /**
+    * 是否允许「蔓延」：向外长出新蘑菇 + 把脚下土壤 / 沼铁转成菌丝。
+    * <p>
+    * 地面蘑菇（{@link TFCFPlant.BlockType#FUNGI}）返回 false —— 有意不蔓延，只保留 AGE 生长。
+    * 附生菌那一族（{@code FUNGI_EPIPHYTE} / {@code FUNGI_EPIPHYTE_SOLID} /
+    * {@code FUNGI_EPIPHYTE_HANGING}）在各自的子类里有独立的 randomTick，本来就不走这里；
+    * 这里返回 true 只是保持「非地面蘑菇的默认行为 = 蔓延」，避免以后改注册时静默丢功能。
+    */
+   protected boolean canSpread() {
+      return this.plantTFCF == null || this.plantTFCF.type != TFCFPlant.BlockType.FUNGI;
    }
 
    public boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
