@@ -177,7 +177,8 @@ public final class TFCFItems {
             Map.put(
                clay,
                register(
-                  "ceramic/" + clayName + "/fired/vessel", (Supplier<Item>)(() -> new VesselItem(new Properties().stacksTo(1)))
+                  // 与 TFC 一致：VesselItem 内部固定返回 1（覆写 getMaxStackSize），Properties 不再写 stacksTo
+                  "ceramic/" + clayName + "/fired/vessel", (Supplier<Item>)(() -> new VesselItem(new Properties()))
                )
             );
             Map.put(clay, register("ceramic/" + clayName + "/unfired/large_vessel", TFCCreativeTabs.MISC));
@@ -215,7 +216,8 @@ public final class TFCFItems {
                   color,
                   register(
                      "ceramic/" + clayName + "/fired/glazed_vessel/" + colorName,
-                     (Supplier<Item>)(() -> new VesselItem(new Properties().stacksTo(1)))
+                     // VesselItem 自带 getMaxStackSize = 1，与 TFC 一样不在 Properties 里设 stacksTo
+                     (Supplier<Item>)(() -> new VesselItem(new Properties()))
                   )
                );
             }
@@ -239,11 +241,14 @@ public final class TFCFItems {
                   String clayName = clay.getSerializedName().toLowerCase(Locale.ROOT);
                   String typeName = type.name().toLowerCase(Locale.ROOT);
                   subMap.put(type, register("ceramic/" + clayName + "/unfired/mold/" + typeName, TFCCreativeTabs.MISC));
+                  // 已烧制的模具必须留默认 Properties（maxStackSize = 64），不要写 .stacksTo(1)。
+                  // TFC 的 MoldItem 自己覆写了 getMaxStackSize(ItemStack)：只有 tank 里有金属时返回 1，
+                  // 空模具返回 super.getMaxStackSize(stack)（即 64）。写成 stacksTo(1) 会把空模具也锁死成 1。
                   subMap.put(
                      type,
                      register(
                         "ceramic/" + clayName + "/fired/mold/" + typeName,
-                        (Supplier<Item>)(() -> new MoldItem(type, new Properties().stacksTo(1)))
+                        (Supplier<Item>)(() -> new MoldItem(type, new Properties()))
                      )
                   );
                }
