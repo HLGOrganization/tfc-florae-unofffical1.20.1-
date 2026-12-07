@@ -1,6 +1,6 @@
 {
   "__comment__": "This file was automatically created by mcresources",
-  "parent": "item/generated",
+  "parent": "tfc:item/ceramic/purple_unfired_vessel",
   "textures": {
     "layer0": "tfcflorae:item/ceramic/stoneware/unfired/glazed_vessel/purple"
   }

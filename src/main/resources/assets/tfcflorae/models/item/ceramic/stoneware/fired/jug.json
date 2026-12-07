@@ -1,7 +1,7 @@
 {
   "__comment__": "This file was automatically created by mcresources",
   "loader": "tfc:contained_fluid",
-  "parent": "forge:item/default",
+  "parent": "tfc:item/ceramic/jug",
   "textures": {
     "base": "tfcflorae:item/ceramic/stoneware/fired/jug_empty",
     "fluid": "tfcflorae:item/ceramic/stoneware/fired/jug_overlay"

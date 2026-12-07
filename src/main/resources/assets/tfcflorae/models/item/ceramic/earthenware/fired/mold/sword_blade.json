@@ -1,7 +1,7 @@
 {
   "__comment__": "This file was automatically created by mcresources",
   "loader": "tfc:contained_fluid",
-  "parent": "forge:item/default",
+  "parent": "tfc:item/ceramic/sword_blade_mold",
   "textures": {
     "base": "tfcflorae:item/ceramic/earthenware/fired/mold/sword_blade/empty",
     "fluid": "tfcflorae:item/ceramic/earthenware/fired/mold/sword_blade/metal"

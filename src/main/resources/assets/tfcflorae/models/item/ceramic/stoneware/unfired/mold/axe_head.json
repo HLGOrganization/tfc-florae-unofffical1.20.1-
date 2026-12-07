@@ -1,6 +1,6 @@
 {
   "__comment__": "This file was automatically created by mcresources",
-  "parent": "item/generated",
+  "parent": "tfc:item/ceramic/unfired_axe_head_mold",
   "textures": {
     "layer0": "tfcflorae:item/ceramic/stoneware/unfired/mold/axe_head"
   }

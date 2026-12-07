@@ -1,6 +1,6 @@
 {
   "__comment__": "This file was automatically created by mcresources",
-  "parent": "item/generated",
+  "parent": "tfc:item/ceramic/unfired_hammer_head_mold",
   "textures": {
     "layer0": "tfcflorae:item/ceramic/earthenware/unfired/mold/hammer_head"
   }
