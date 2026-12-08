@@ -8,7 +8,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tfcflorae:plant/hanging_swedish_ivy_plant",
+          "name": "tfcflorae:plant/hanging_swedish_ivy",
           "conditions": [
             {
               "condition": "minecraft:match_tool",

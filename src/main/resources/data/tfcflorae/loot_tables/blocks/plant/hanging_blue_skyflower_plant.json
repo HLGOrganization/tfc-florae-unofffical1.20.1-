@@ -8,7 +8,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tfcflorae:plant/hanging_blue_skyflower_plant",
+          "name": "tfcflorae:plant/hanging_blue_skyflower",
           "conditions": [
             {
               "condition": "minecraft:match_tool",

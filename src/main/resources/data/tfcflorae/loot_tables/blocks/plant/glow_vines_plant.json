@@ -8,7 +8,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tfcflorae:plant/glow_vines_plant",
+          "name": "tfcflorae:plant/glow_vines",
           "conditions": [
             {
               "condition": "minecraft:match_tool",

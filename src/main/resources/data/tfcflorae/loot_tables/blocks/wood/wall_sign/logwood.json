@@ -7,7 +7,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tfcflorae:wood/wall_sign/logwood"
+          "name": "tfcflorae:wood/sign/logwood"
         }
       ],
       "conditions": [

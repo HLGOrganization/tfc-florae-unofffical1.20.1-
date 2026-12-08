@@ -7,7 +7,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tfcflorae:wood/wall_sign/cocobolo"
+          "name": "tfcflorae:wood/sign/cocobolo"
         }
       ],
       "conditions": [

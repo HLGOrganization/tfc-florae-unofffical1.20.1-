@@ -7,7 +7,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tfcflorae:wood/wall_sign/white_jacaranda"
+          "name": "tfcflorae:wood/sign/white_jacaranda"
         }
       ],
       "conditions": [

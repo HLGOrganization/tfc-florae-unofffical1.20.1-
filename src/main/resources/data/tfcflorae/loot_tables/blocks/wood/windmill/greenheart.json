@@ -1,20 +1,5 @@
 {
+  "__comment__": "wood/windmill/<wood> is an invisible rotation-controller block (blockstate points at tfc:block/empty, WindmillBlockEntity). TFC ships no loot table for it; this empty one states explicitly that breaking it drops nothing.",
   "type": "minecraft:block",
-  "pools": [
-    {
-      "name": "loot_pool",
-      "rolls": 1,
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "tfcflorae:wood/windmill/greenheart"
-        }
-      ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
-        }
-      ]
-    }
-  ]
+  "pools": []
 }

@@ -7,7 +7,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tfcflorae:wood/wall_sign/zebrawood"
+          "name": "tfcflorae:wood/sign/zebrawood"
         }
       ],
       "conditions": [

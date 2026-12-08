@@ -7,7 +7,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tfcflorae:wood/wall_sign/bamboo"
+          "name": "tfcflorae:wood/sign/bamboo"
         }
       ],
       "conditions": [

@@ -7,7 +7,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tfcflorae:wood/wall_sign/mahoe"
+          "name": "tfcflorae:wood/sign/mahoe"
         }
       ],
       "conditions": [

@@ -10,6 +10,7 @@
           "conditions": [
             {
               "condition": "minecraft:block_state_property",
+              "block": "tfcflorae:wood/door/red_cypress",
               "properties": {
                 "half": "lower"
               }

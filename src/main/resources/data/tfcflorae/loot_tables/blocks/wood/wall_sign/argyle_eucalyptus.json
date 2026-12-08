@@ -7,7 +7,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tfcflorae:wood/wall_sign/argyle_eucalyptus"
+          "name": "tfcflorae:wood/sign/argyle_eucalyptus"
         }
       ],
       "conditions": [

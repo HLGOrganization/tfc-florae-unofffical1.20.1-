@@ -7,7 +7,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tfcflorae:wood/wall_sign/ginkgo"
+          "name": "tfcflorae:wood/sign/ginkgo"
         }
       ],
       "conditions": [

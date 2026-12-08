@@ -8,7 +8,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tfcflorae:plant/pondweed_plant",
+          "name": "tfcflorae:plant/pondweed",
           "conditions": [
             {
               "condition": "minecraft:match_tool",

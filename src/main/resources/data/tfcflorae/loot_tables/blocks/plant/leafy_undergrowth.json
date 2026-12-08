@@ -20,6 +20,7 @@
                 },
                 {
                   "condition": "minecraft:block_state_property",
+                  "block": "tfcflorae:plant/leafy_undergrowth",
                   "properties": {
                     "part": "lower"
                   }

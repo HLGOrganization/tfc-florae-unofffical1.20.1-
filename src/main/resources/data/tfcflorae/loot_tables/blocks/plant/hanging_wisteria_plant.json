@@ -8,7 +8,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tfcflorae:plant/hanging_wisteria_plant",
+          "name": "tfcflorae:plant/hanging_wisteria",
           "conditions": [
             {
               "condition": "minecraft:match_tool",

@@ -7,7 +7,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tfcflorae:wood/wall_sign/yellow_meranti"
+          "name": "tfcflorae:wood/sign/yellow_meranti"
         }
       ],
       "conditions": [

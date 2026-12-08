@@ -7,7 +7,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tfcflorae:wood/wall_sign/juniper"
+          "name": "tfcflorae:wood/sign/juniper"
         }
       ],
       "conditions": [

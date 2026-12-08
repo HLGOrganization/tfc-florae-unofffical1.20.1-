@@ -8,7 +8,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tfcflorae:plant/hanging_jade_vine_plant",
+          "name": "tfcflorae:plant/hanging_jade_vine",
           "conditions": [
             {
               "condition": "minecraft:match_tool",

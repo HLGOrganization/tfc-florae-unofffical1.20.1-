@@ -1,0 +1,5 @@
+{
+  "__comment__": "Technical block without an item; contents are dropped by MineralSheetBlock#onDestroyedByPlayer, so the loot table stays empty.",
+  "type": "minecraft:block",
+  "pools": []
+}

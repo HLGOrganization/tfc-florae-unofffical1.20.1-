@@ -13,6 +13,7 @@
               "conditions": [
                 {
                   "condition": "minecraft:block_state_property",
+                  "block": "tfcflorae:wood/slab/red_cypress",
                   "properties": {
                     "type": "double"
                   }

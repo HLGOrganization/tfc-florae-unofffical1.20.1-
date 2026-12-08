@@ -7,7 +7,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tfcflorae:wood/wall_sign/red_cypress"
+          "name": "tfcflorae:wood/sign/red_cypress"
         }
       ],
       "conditions": [

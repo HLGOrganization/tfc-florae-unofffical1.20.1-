@@ -7,7 +7,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tfcflorae:wood/wall_sign/wenge"
+          "name": "tfcflorae:wood/sign/wenge"
         }
       ],
       "conditions": [

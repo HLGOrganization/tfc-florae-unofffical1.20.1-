@@ -8,7 +8,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tfcflorae:plant/hanging_variegated_persian_ivy_plant",
+          "name": "tfcflorae:plant/hanging_variegated_persian_ivy",
           "conditions": [
             {
               "condition": "minecraft:match_tool",

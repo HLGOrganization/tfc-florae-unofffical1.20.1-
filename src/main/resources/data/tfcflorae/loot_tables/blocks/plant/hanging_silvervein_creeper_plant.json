@@ -8,7 +8,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "tfcflorae:plant/hanging_silvervein_creeper_plant",
+          "name": "tfcflorae:plant/hanging_silvervein_creeper",
           "conditions": [
             {
               "condition": "minecraft:match_tool",
