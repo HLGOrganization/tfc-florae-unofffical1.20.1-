@@ -2422,9 +2422,13 @@ public final class TFCFBlocks {
     * Body segments of tall plants / hanging vines are named {@code *_PLANT} and must not get
     * a BlockItem - only the top segment is the obtainable item, which is how TFC does it.
     * Registering both made every hanging vine show up twice in the creative menu.
+    * <p>
+    * 但「以 {@code _PLANT} 结尾」不等于「有顶部段」：{@code CUP_PLANT} 是独立单方块
+    * （{@link TFCFPlant#transformPlant()} 为 {@code null}，枚举里也没有对应的顶部段），
+    * 它的物品必须挂在它自己身上，否则物品被误删、方块挖了什么都不掉。
     */
    private static java.util.function.Function<Block, ? extends net.minecraft.world.item.BlockItem> plantBlockItem(TFCFPlant plant) {
-      if (plant.name().endsWith("_PLANT")) {
+      if (plant.name().endsWith("_PLANT") && plant.transformPlant() != null) {
          return null;
       }
       return plant.createBlockItem(new Properties());

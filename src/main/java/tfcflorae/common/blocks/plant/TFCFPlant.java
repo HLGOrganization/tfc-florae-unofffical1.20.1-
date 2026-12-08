@@ -461,8 +461,15 @@ public enum TFCFPlant implements RegistryPlant {
       return this.sporeSpread;
    }
 
-   public Supplier<? extends Block> transform() {
-      return (Supplier<? extends Block>)TFCFBlocks.PLANTS.get(switch (this) {
+   /**
+    * 本体段（垂枝 / 高草的下段）所对应的顶部段枚举值；独立单方块（如 {@code CUP_PLANT}）返回 {@code null}。
+    * <p>
+    * 这是 {@link #transform()} 的**可空**版本：注册阶段需要判断「这个植物到底有没有顶部段」，
+    * 而 {@code transform()} 对没有顶部段的植物会抛异常（历史契约，留给调用方当断言用）。
+    */
+   @Nullable
+   public TFCFPlant transformPlant() {
+      return switch (this) {
          case BEARDED_MOSS -> BEARDED_MOSS_PLANT;
          case BEARDED_MOSS_PLANT -> BEARDED_MOSS;
          case GLOW_VINES -> GLOW_VINES_PLANT;
@@ -487,8 +494,16 @@ public enum TFCFPlant implements RegistryPlant {
          case HANGING_WISTERIA -> HANGING_WISTERIA_PLANT;
          case PONDWEED_PLANT -> PONDWEED;
          case PONDWEED -> PONDWEED_PLANT;
-         default -> throw new IllegalStateException("Uhh why did you try to transform something that's not a tall plant? </3");
-      });
+         default -> null;
+      };
+   }
+
+   public Supplier<? extends Block> transform() {
+      TFCFPlant top = transformPlant();
+      if (top == null) {
+         throw new IllegalStateException("Uhh why did you try to transform something that's not a tall plant? </3");
+      }
+      return (Supplier<? extends Block>)TFCFBlocks.PLANTS.get(top);
    }
 
    public Supplier<? extends Block> stem() {

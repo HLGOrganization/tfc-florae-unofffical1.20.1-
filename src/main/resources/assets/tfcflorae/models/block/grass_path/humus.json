@@ -1,8 +1,0 @@
-{
-  "parent": "tfc:block/grass_path",
-  "textures": {
-    "dirt": "tfcflorae:block/dirt/humus",
-    "top": "tfcflorae:block/grass_path/humus_top",
-    "side": "tfcflorae:block/grass_path/humus_side"
-  }
-}
