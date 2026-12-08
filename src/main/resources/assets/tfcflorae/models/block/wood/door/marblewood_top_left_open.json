@@ -1,0 +1,7 @@
+{
+  "parent": "block/door_top_left_open",
+  "textures": {
+    "top": "tfcflorae:block/wood/door/marblewood_top",
+    "bottom": "tfcflorae:block/wood/door/marblewood_bottom"
+  }
+}

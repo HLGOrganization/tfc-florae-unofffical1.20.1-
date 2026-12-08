@@ -3,10 +3,7 @@
   "type": "tfc:landslide",
   "ingredient": [
     "tfcflorae:stoneware_clay/loam",
-    "tfcflorae:stoneware_clay_grass/loam",
-    "tfcflorae:dry_stoneware_clay_grass/loam",
-    "tfcflorae:sparse_stoneware_clay_grass/loam",
-    "tfcflorae:dense_stoneware_clay_grass/loam"
+    "tfcflorae:stoneware_clay_grass/loam"
   ],
   "result": "tfcflorae:stoneware_clay/loam"
 }
