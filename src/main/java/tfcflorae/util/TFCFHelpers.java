@@ -271,6 +271,12 @@ public class TFCFHelpers {
             }
 
             for (TFCFRock rockTFCF : TFCFRock.values()) {
+               // 凝灰岩（TUFF）整套岩石方块由 TFE 提供，rockMapper 给它的是一张**空表**：
+               // TFCF_ROCK_BLOCKS.get(TUFF).get(BlockType.RAW) 返回 null，再 .get() 会 NPE。
+               // 地表岩石是 TFE 的 tuff 时这一步必被走到，所以必须显式跳过。
+               if (rockTFCF == TFCFRock.TUFF) {
+                  continue;
+               }
                if (surfaceRock.raw() == TFCFBlocks.TFCF_ROCK_BLOCKS.get(rockTFCF).get(BlockType.RAW).get()) {
                   return rockTFCF;
                }
@@ -290,6 +296,12 @@ public class TFCFHelpers {
             }
 
             for (TFCFRock rockTFCF : TFCFRock.values()) {
+               // 凝灰岩（TUFF）整套岩石方块由 TFE 提供，rockMapper 给它的是一张**空表**：
+               // TFCF_ROCK_BLOCKS.get(TUFF).get(BlockType.RAW) 返回 null，再 .get() 会 NPE。
+               // 地表岩石是 TFE 的 tuff 时这一步必被走到，所以必须显式跳过。
+               if (rockTFCF == TFCFRock.TUFF) {
+                  continue;
+               }
                if (surfaceRock.raw() == TFCFBlocks.TFCF_ROCK_BLOCKS.get(rockTFCF).get(BlockType.RAW).get()) {
                   return rockTFCF;
                }

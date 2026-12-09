@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#tfcflorae:has_gravel_layer",
+  "features": "tfcflorae:gravel_layer",
+  "step": "underground_structures"
+}

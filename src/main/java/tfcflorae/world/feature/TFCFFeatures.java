@@ -6,6 +6,7 @@ import java.util.function.Supplier;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration;
+import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import net.minecraft.world.level.levelgen.feature.treedecorators.TreeDecoratorType;
 import net.dries007.tfc.world.feature.tree.RandomTreeConfig;
 import net.minecraftforge.registries.DeferredRegister;
@@ -50,6 +51,18 @@ public final class TFCFFeatures {
     /** 间歇泉簇。 */
     public static final RegistryObject<GeyserClusterFeature> GEYSER_CLUSTER =
         register("geyser_cluster", GeyserClusterFeature::new, GeyserClusterFeatureConfig.CODEC);
+
+    /**
+     * 砾石层 / 沙层：在 OCEAN_FLOOR 上按当地岩石铺 0~7 层 {@code rock/gravel_layer/<岩石>} /
+     * {@code sand/sand_layer/<颜色>}（1.18.2 {@code tfcflorae:gravel_layer} / {@code tfcflorae:sand_layer} 的移植）。
+     * 由 {@code data/tfcflorae/forge/biome_modifier/{gravel_layer,sand_layer}.json} 挂到
+     * {@code underground_structures} 步骤（与 1.18 的 {@code tfc:in_biome/underground_structures} 一致）。
+     */
+    public static final RegistryObject<GravelLayerFeature> GRAVEL_LAYER =
+        register("gravel_layer", GravelLayerFeature::new, NoneFeatureConfiguration.CODEC);
+
+    public static final RegistryObject<SandLayerFeature> SAND_LAYER =
+        register("sand_layer", SandLayerFeature::new, NoneFeatureConfiguration.CODEC);
 
     private TFCFFeatures() {}
 

@@ -1,0 +1,12 @@
+{
+  "feature": "tfcflorae:gravel_layer",
+  "placement": [
+    {
+      "type": "minecraft:heightmap",
+      "heightmap": "OCEAN_FLOOR"
+    },
+    {
+      "type": "tfc:biome"
+    }
+  ]
+}

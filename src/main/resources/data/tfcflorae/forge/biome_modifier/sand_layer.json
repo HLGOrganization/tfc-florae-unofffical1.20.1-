@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#tfcflorae:has_sand_layer",
+  "features": "tfcflorae:sand_layer",
+  "step": "underground_structures"
+}
