@@ -236,7 +236,21 @@ public class SandLayerBlock extends TFCSandBlock implements IFluidLoggable, IFor
    }
 
    public FluidState getFluidState(BlockState state) {
-      return super.getFluidState(state);
+      // `fluid` 属性必须在这里被真的读出来，否则它只是个死属性：调试棒能改、`FluidHelpers.fillWithFluid`
+      // 也会把它写进去，但 `Level#getFluidState(pos)` 永远是 EMPTY → 那格既没有水也不画水。
+      //
+      // 1.18.2 原件写的是 `return super.getFluidState(state);`，当时是**对的**：
+      // 1.18.2 的 `IFluidLoggable` 自带 `default FluidState getFluidState(BlockState)`，
+      // 字节码里 `super.` 绑的是 `invokespecial IFluidLoggable.getFluidState`（已核对 1.18.2 jar）。
+      // 1.20.1 的 TFC 把这个默认方法改名为 `getFluidLoggedState` 并从接口里删掉了 `getFluidState`，
+      // 于是同一行 `super.` 落到了 `BlockBehaviour` 的具体实现 → `BlockState#getFluidState()` → EMPTY。
+      // 对照 TFC 自己的含水方块（如 `WaterPlantBlock#getFluidState`）：
+      // 字节码同样是 `invokespecial IFluidLoggable.getFluidLoggedState` —— 必须显式调它。
+      //
+      // 影响面：`placeSandPileStatic` 用 `setBlock(pos, ..., 3)` 把水整格换掉，之后没有任何一步把水放回去，
+      // 全指望这个属性被读出来。所以修好这一行，**已生成存档里 fluid=water 的层会立刻恢复水**
+      // （BlockState 不可变，getFluidState 每次动态求值，不需要重新生成世界）。
+      return getFluidLoggedState(state);
    }
 
    public FluidProperty getFluidProperty() {

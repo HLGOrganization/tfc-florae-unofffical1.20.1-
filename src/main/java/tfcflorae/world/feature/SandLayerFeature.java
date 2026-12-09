@@ -24,6 +24,7 @@ import net.minecraft.world.level.levelgen.Heightmap.Types;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
+import net.minecraft.world.level.material.FluidState;
 import tfcflorae.Config;
 import tfcflorae.common.blocks.TFCFBlocks;
 import tfcflorae.common.blocks.soil.Colors;
@@ -36,6 +37,7 @@ import tfcflorae.util.TFCFHelpers;
  * 与 {@link GravelLayerFeature} 同构，区别只有：
  * 沙层颜色取自 {@link TFCFHelpers#getSandColorTFCF}（最近方块的地图色，或配置开启时取脚下方块），
  * 且只有 {@code sandLayerHeight > 0} 才放置（砾石层多一条 {@code y < 64 && > 2}）。
+ * 1.18 没有的「水下整列跳过」守卫在这里同样生效（判据与理由见 {@link GravelLayerFeature} 的类注释）。
  * 两处「看着像 bug」的地方同样**刻意保持原样**（见 {@link GravelLayerFeature} 的类注释）。
  */
 public class SandLayerFeature extends Feature<NoneFeatureConfiguration>
@@ -74,6 +76,15 @@ public class SandLayerFeature extends Feature<NoneFeatureConfiguration>
                 mutablePos.set(x, y, z);
 
                 if (y < 62 || level.getBlockState(mutablePos).getBlock() instanceof SandLayerBlock)
+                {
+                    continue;
+                }
+
+                // 新增守卫（1.18 没有），与砾石层完全同构：整格是流体的位置一律不生成。
+                // 判据、位置、理由见 GravelLayerFeature#place 中的同名守卫 —— 为什么不是 y < 63、
+                // 为什么用 level.getFluidState(pos)，那里写全了，这里不重复。
+                final FluidState fluidAt = level.getFluidState(mutablePos);
+                if (!fluidAt.isEmpty())
                 {
                     continue;
                 }

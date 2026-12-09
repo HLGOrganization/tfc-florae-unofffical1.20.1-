@@ -28,6 +28,7 @@ import net.minecraft.world.level.levelgen.Heightmap.Types;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraftforge.registries.RegistryObject;
 import tfcflorae.Config;
 import tfcflorae.common.TFCFTags;
@@ -43,8 +44,15 @@ import tfcflorae.util.TFCFHelpers;
  * 每次放置覆盖一个区块：逐列取 {@code OCEAN_FLOOR} 高度，按该列的岩石取 {@code rock/gravel_layer/<岩石>}，
  * 再用 {@link SandLayerBlock#placeSandPileStatic} 铺 0~7 层。低于海平面（y&lt;63）的海岸列改用沙层。
  * <p>
- * 与 1.18 的差异只有 API 改名（{@code Material}/{@code Random}/{@code DripstoneUtils}），
- * 两处「看着像 bug」的地方**刻意保持原样**，改了会改变分布：
+ * 与 1.18 的差异有两点：
+ * <ol>
+ *   <li>API 改名（{@code Material}/{@code Random}/{@code DripstoneUtils}）；</li>
+ *   <li><b>1.18 没有的水下守卫</b>：整格是流体（水下）的列直接跳过，不再生成任何层。
+ *       1.18 的意图是「水底也放、把层 waterlog 住」，但移植后 waterlog 只写属性不产生流体状态
+ *       （见 {@link SandLayerBlock#getFluidState}），水被 {@code setBlock} 顶掉后不会恢复，
+ *       海岸浅水处会留下「干坑」。判据是「该格 fluidState 非空」，不是 {@code y < 63}。</li>
+ * </ol>
+ * 另外两处「看着像 bug」的地方**刻意保持原样**，改了会改变分布：
  * <ol>
  *   <li>{@code for (Direction facing : Plane.HORIZONTAL)} 里 {@code mutablePos} 不随 {@code facing} 变化 →
  *       同一坐标重复尝试放置 4 次（实测等价于提高该列权重）；</li>
@@ -89,6 +97,24 @@ public class GravelLayerFeature extends Feature<NoneFeatureConfiguration>
                 mutablePos.set(x, y, z);
 
                 if (y < 62 || level.getBlockState(mutablePos).getBlock() instanceof SandLayerBlock)
+                {
+                    continue;
+                }
+
+                // 新增守卫（1.18 没有）：整格是流体的位置一律不生成。
+                //
+                // 为什么不能用 y < 63 代替：
+                //   - y < 63 只是「海平面」的近似，漏掉 y >= 63 的湖泊 / 河流 / 水塘，
+                //     也漏掉 TFC/TFE 的 salt_water / river_water / spring_water
+                //     （它们不一定在 minecraft:water 标签里，所以连 FluidTags.WATER 也不稳）；
+                //   - 反过来，海平面以下的**干燥**陆地（海岸洼地）本来就该正常生成，不能被顺带跳过；
+                //   - 这一格正是 OCEAN_FLOOR 高度图给出的「海床之上第一格」，它有流体就说明这一列在水下。
+                // 放在 for (Direction facing ...) 之前，避免同一列白跑四次。
+                //
+                // 判据用 `level.getFluidState(mutablePos)`（世界里的真实流体状态），
+                // 不要用「方块自己的 fluid 属性」——那正是 waterlog 没生效的那条路径。
+                final FluidState fluidAt = level.getFluidState(mutablePos);
+                if (!fluidAt.isEmpty())
                 {
                     continue;
                 }

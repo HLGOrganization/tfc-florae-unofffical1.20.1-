@@ -111,6 +111,10 @@ public abstract class TallLandWaterPlantBlock extends TFCTallGrassBlock implemen
    }
 
    public FluidState getFluidState(BlockState state) {
-      return super.getFluidState(state);
+      // 1.20.1 的 TFC 把 1.18.2 里 `IFluidLoggable` 的 `default getFluidState` 改名成了
+      // `getFluidLoggedState`，并从接口删掉了 `getFluidState`。照抄 1.18 的 `super.getFluidState(state)`
+      // 会落到 `BlockBehaviour` 的实现（永远 EMPTY）→ `fluid` 属性变成没人读的死属性，
+      // 流体被 `setBlock` 顶掉后不会恢复。必须显式调接口默认实现。详见 SandLayerBlock#getFluidState。
+      return this.getFluidLoggedState(state);
    }
 }
