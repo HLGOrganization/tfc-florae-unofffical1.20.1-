@@ -11,20 +11,32 @@ can be checked against the resources the client needs:
     lang          assets/tfcflorae/lang/{zh_cn,en_us}.json
 
 Classification
-    A = registered, but neither lang nor any model  -> dead registration (purple/black)
-    B = has a model, missing lang                   -> needs a translation
-    C = has lang, missing model                     -> needs a model
+    A = registered (present in the runtime dump), but neither lang nor any model
+    B = has a model, missing lang
+    C = has lang, missing model
+    X = expander-only: the source registers it, the runtime dump does not have the id.
+
+        Either the expansion is a phantom (a predicate / loop the tool cannot prove)
+        or the dump predates the code.  It is *never* actionable on its own: fix the
+        expansion or re-take the dump first.  A name is only allowed to reach A/B/C
+        when `in_dump == true` (rules R47): a phantom id must not be reported as
+        "registered but untextured", because the next cleanup round then deletes
+        resources that were never referenced by a real registration.
 
 An independent source of truth is used to keep the report honest:
 `reports/runtime-registries.json` is a real Forge registry dump produced by the
 `_audit` harness, so ids present there are provably registered.  The report keeps
 expander-only / dump-only differences visible instead of silently trusting either
-side.
+side.  The dump is a snapshot, not a live view: its collection date, the TFC version
+it was taken with and the number of ids the source no longer produces are printed as
+provenance warnings, and `--dump` points the audit at a newer snapshot.  Never delete
+an old dump: the diff against it is the only proof that a registration disappeared.
 
 Usage
     python tools/audit_register_assets.py
     python tools/audit_register_assets.py --debug-site TFCFBlocks.java:333
     python tools/audit_register_assets.py --list A --limit 40
+    python tools/audit_register_assets.py --dump reports/runtime-registries-new.json
 """
 from __future__ import annotations
 
@@ -35,6 +47,7 @@ import json
 import os
 import re
 import sys
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JAVA_ROOT = os.path.join(ROOT, "src", "main", "java")
@@ -539,6 +552,7 @@ def resolve_enum(type_text: str, java: JavaFile | None):
 
 
 JAVA_IMPORTS: dict[str, dict[str, str]] = {}
+SET_MEMBERS: dict[str, frozenset | None] = {}
 
 
 def collect_imports(paths):
@@ -551,6 +565,47 @@ def collect_imports(paths):
             fq = m.group(1)
             d[fq.split(".")[-1]] = fq
         JAVA_IMPORTS[p] = d
+
+
+def index_static_sets(paths):
+    """Enum members of `static final Set<Enum> NAME = EnumSet.of(...)` fields.
+
+    Guards such as `if (REMOVED_SOILS.contains(type)) { ...; continue; }` decide whether
+    a registration happens at all.  Without the member list such a guard evaluates to
+    None, and a guard that evaluates to None silently passes — fail-open, the exact
+    failure mode that produced 140 phantom ids (rules R47).
+    """
+    for p in paths:
+        try:
+            text = strip_comments(open(p, encoding="utf-8", errors="ignore").read())
+        except OSError:
+            continue
+        for m in re.finditer(
+            r"static\s+final\s+(?:java\.util\.)?(?:Set|EnumSet)\s*<\s*[\w.$]+\s*>\s+(\w+)\s*=\s*([^;]+);",
+            text,
+        ):
+            name, rhs = m.group(1), norm(m.group(2))
+            mm = re.search(r"(?:EnumSet|Set)\s*\.\s*(?:of|copyOf)\s*\(", rhs)
+            if not mm:
+                continue
+            op = mm.end() - 1
+            args = rhs[op + 1 : match_bracket_sub(rhs, op)]
+            members = set()
+            ok = True
+            for raw in split_top(args, ","):
+                tok = raw.strip().split(".")[-1].strip()
+                if not re.fullmatch(r"[A-Z][A-Z0-9_]*", tok):
+                    ok = False
+                    break
+                members.add(tok)
+            if not ok or not members:
+                continue
+            frozen = frozenset(members)
+            if name in SET_MEMBERS and SET_MEMBERS[name] != frozen:
+                # two different definitions of the same field name: do not guess
+                SET_MEMBERS[name] = None
+            else:
+                SET_MEMBERS[name] = frozen
 
 
 # ---------------------------------------------------------------------------
@@ -654,6 +709,13 @@ def expression_bool(info: EnumInfo, const: str, method: str):
         return None
     if "this." in expr:
         return None
+    # `return this == X || this == Y;` — the receiver is the constant being evaluated,
+    # not an unknown token.  Leaving it as the literal `this` made the generic
+    # constant-vs-constant rule compare "this" with "FLUVISOL" and answer a *definite*
+    # False, i.e. fail-open: `!isTfeOnly()` became true for all four TFE variants and
+    # 140 phantom ids were expanded (rules R47).
+    if re.search(r"(?<![\w.$])this(?![\w.$])", expr):
+        expr = re.sub(r"(?<![\w.$])this(?![\w.$])", const, expr)
     return eval_cond(expr, {}, {})
 
 
@@ -806,6 +868,13 @@ def eval_cond(cond: str, values: dict, types: dict):
     if m and m.group(1) in values:
         is_eq = values[m.group(1)] == m.group(3).split(".")[-1]
         return is_eq if m.group(2) == "==" else (not is_eq)
+    # set-membership guard: `if (REMOVED_SOILS.contains(type)) { ...; continue; }`
+    m = re.fullmatch(r"(\w+)\.contains\((\w+)\)", c)
+    if m and m.group(2) in values:
+        members = SET_MEMBERS.get(m.group(1))
+        if members:
+            return values[m.group(2)] in members
+        return None  # unknown set: fail closed, never assume "not a member"
     # constant-vs-constant comparison, e.g. TFCFPlant.BlockType.DRY == ...STANDARD
     m = re.fullmatch(r"([\w.$]+)\s*(==|!=)\s*([\w.$]+)", c)
     if m and m.group(1) not in values and not m.group(1)[0].isdigit():
@@ -839,8 +908,20 @@ def eval_cond(cond: str, values: dict, types: dict):
     return None
 
 
-def eval_pred(pred: str, info: EnumInfo, const: str):
-    """Evaluate a mapOfKeys key predicate for one constant."""
+def eval_pred(pred: str, info: EnumInfo, const: str, outer_values=None, outer_types=None):
+    """Evaluate a mapOfKeys key predicate for one constant.  True / False / None.
+
+    `outer_values` / `outer_types` carry the enclosing loop variables, because a key
+    predicate may read them:
+
+        for (TFCFSoil type : enumClass.getEnumConstants())
+           Helpers.mapOfKeys(TFCFSoil.TFCFVariant.class,
+                             variant -> !variant.isTfeOnly() || type.supportsTfeVariants(),
+                             ...)
+
+    Without them `type.supportsTfeVariants()` can only answer None, and the old code
+    dropped the whole binding on an empty `allowed` list (rules R47).
+    """
     p = norm(pred)
     m = re.fullmatch(r"([\w.$]+)::(\w+)", p)
     if m:
@@ -848,7 +929,11 @@ def eval_pred(pred: str, info: EnumInfo, const: str):
     m = re.fullmatch(r"(\w+)\s*->\s*(.+)", p)
     if m:
         var, body = m.group(1), m.group(2)
-        return eval_cond(body, {var: const}, {var: info.name})
+        values = dict(outer_values or {})
+        types = dict(outer_types or {})
+        values[var] = const
+        types[var] = info.fqname
+        return eval_cond(body, values, types)
     return None
 
 
@@ -946,6 +1031,7 @@ class Site:
 
 
 EXPLAIN = None  # set by --explain to trace one register site
+PRED_SITES: list[dict] = []  # per-site key-predicate stats (see expand_site)
 
 
 def expand_site(jf: JavaFile, m: re.Match):
@@ -964,7 +1050,8 @@ def expand_site(jf: JavaFile, m: re.Match):
     s_start, s_end = jf.statement_bounds(pos)
     chain = jf.block_chain(pos)
 
-    binds: dict[str, tuple[EnumInfo, list[str]]] = {}
+    binds: dict[str, tuple[EnumInfo, str | None]] = {}
+    pred_binds: dict[str, tuple[EnumInfo, str]] = {}
     aliases: dict[str, tuple[str, bool]] = {}
     guards = []
 
@@ -982,16 +1069,15 @@ def expand_site(jf: JavaFile, m: re.Match):
         info = resolve_enum(etype, jf)
         if info is None:
             continue
-        allowed = list(info.constants)
+        # The key predicate is *deferred*: it may read an enclosing loop variable
+        # (`type` in `variant -> !variant.isTfeOnly() || type.supportsTfeVariants()`),
+        # so it can only be evaluated once that variable is bound.
+        # An empty result must bind zero constants, never drop the binding: dropping
+        # it let the enclosing `for` bind the same name again, and the site expanded
+        # as if the predicate had allowed every constant (rules R47).
+        binds[pname] = (info, pred)
         if pred:
-            keep = []
-            for c in info.constants:
-                if eval_pred(pred, info, c) is True:
-                    keep.append(c)
-            allowed = keep
-        if not allowed:
-            continue
-        binds[pname] = (info, allowed)
+            pred_binds[pname] = (info, pred)
 
     # --- method parameters: Class<T> (for `X.getEnumConstants()`) and plain types
     param_types: dict[str, str] = {}
@@ -1033,7 +1119,7 @@ def expand_site(jf: JavaFile, m: re.Match):
         info = resolve_enum(etype, jf)
         if info is None:
             continue
-        binds[var] = (info, list(info.constants))
+        binds[var] = (info, None)
 
     # --- local String aliases: String x = src.getSerializedName() [.toLowerCase(..)];
     for var in re.findall(r"([A-Za-z_]\w*)\.(?:name|getSerializedName)\(\)", name_expr):
@@ -1077,35 +1163,75 @@ def expand_site(jf: JavaFile, m: re.Match):
         if re.search(r"\bfor\s*\(", norm(header)):
             cont_conds.extend(collect_continue_conds(jf, brace))
 
-    def evaluate(combo: dict):
-        values, types = {}, {}
-        for var, const in combo.items():
-            info, _ = binds[var]
-            values[var] = const
-            types[var] = info.fqname
-        for var, (src, serialized) in aliases.items():
-            base = values.get(src)
-            if base is None:
-                return None, None
-            values[var] = base.lower() if serialized else base
-        return values, types
+    types = {var: binds[var][0].fqname for var in binds}
 
-    ordered = list(binds.keys())
+    def pred_deps(pred: str):
+        """Variables a key predicate reads, e.g. `variant -> ... type.foo()` -> {variant, type}."""
+        return set(re.findall(r"(?<![\w.$])([A-Za-z_]\w*)\s*\.", pred or ""))
+
+    def binding_order():
+        """Outer bindings first, so a key predicate can read an enclosing loop variable.
+
+        A predicate that reads a variable bound nowhere still evaluates to None for
+        every constant and therefore expands to zero ids (fail-closed).
+        """
+        pending = list(binds)
+        order = []
+        while pending:
+            for var in pending:
+                deps = (pred_deps(binds[var][1]) & set(binds)) - {var}
+                if deps <= set(order):
+                    order.append(var)
+                    pending.remove(var)
+                    break
+            else:
+                order.extend(pending)  # a cycle: keep source order, predicates fail closed
+                break
+        return order
+
+    ordered = binding_order()
+
+    zero_branches = 0      # enclosing combos where the predicate excluded every constant
+    unknown_verdicts = 0   # constant verdicts that could not be resolved -> not registered
+    n_names = 0
+
+    def allowed_for(var: str, values: dict):
+        nonlocal zero_branches, unknown_verdicts
+        info, pred = binds[var]
+        if not pred:
+            return list(info.constants)
+        keep = []
+        for c in info.constants:
+            verdict = eval_pred(pred, info, c, values, types)
+            if verdict is True:
+                keep.append(c)
+            elif verdict is None:
+                # Unknown is *not* allowed (fail-closed); count it so a predicate the
+                # tool cannot evaluate shows up in the report instead of expanding.
+                unknown_verdicts += 1
+        if not keep:
+            zero_branches += 1
+        return keep
 
     def rec(i, cur):
         if i == len(ordered):
             yield dict(cur)
             return
         var = ordered[i]
-        info, allowed = binds[var]
-        for c in allowed:
+        for c in allowed_for(var, cur):
             cur[var] = c
             yield from rec(i + 1, cur)
         cur.pop(var, None)
 
     produced = False
     for combo in rec(0, {}):
-        values, types = evaluate(combo)
+        values = dict(combo)
+        for var, (src, serialized) in aliases.items():
+            base = values.get(src)
+            if base is None:
+                values = None
+                break
+            values[var] = base.lower() if serialized else base
         if values is None:
             continue
         blocked = False
@@ -1140,9 +1266,28 @@ def expand_site(jf: JavaFile, m: re.Match):
             yield None, site
             return
         produced = True
+        n_names += 1
         yield name, site
     if not produced:
         yield None, site
+    if pred_binds:
+        PRED_SITES.append(
+            {
+                "site": site.key(),
+                "names": n_names,
+                "zero_branches": zero_branches,
+                "unknown_verdicts": unknown_verdicts,
+                "bindings": [
+                    {
+                        "var": v,
+                        "enum": pred_binds[v][0].name,
+                        "constants": len(pred_binds[v][0].constants),
+                        "pred": norm(pred_binds[v][1]),
+                    }
+                    for v in pred_binds
+                ],
+            }
+        )
 
 
 MAPPER_CALL_RE = re.compile(r"[=.(]\s*(\w+)\s*\(\s*[\w.$]+\.class")
@@ -1192,7 +1337,9 @@ def collect_continue_conds(jf: JavaFile, for_brace: int):
             if j < stop_at and jf.text[j] == "{":
                 bend = jf.match_bracket(j)
                 inner = jf.text[j + 1 : bend].strip()
-                if inner == "continue;" or inner.startswith("continue;"):
+                # `if (cond) { continue; }` and `if (cond) { bookkeeping(); continue; }`
+                # both end the iteration, so everything registered after them is guarded.
+                if inner == "continue;" or inner.startswith("continue;") or inner.endswith("continue;"):
                     out.append((cstart, conds + [cond]))
                 walk(j + 1, min(bend, stop_at), conds + [cond])
                 i = bend + 1
@@ -1289,15 +1436,61 @@ def load_lang(name: str):
             return {m.group(1): m.group(2) for m in re.finditer(r'"((?:[^"\\]|\\.)*)"\s*:\s*"((?:[^"\\]|\\.)*)"', cleaned)}
 
 
-def load_dump():
-    if not os.path.isfile(DUMP_PATH):
-        return set(), set()
-    with open(DUMP_PATH, encoding="utf-8") as fh:
-        data = json.load(fh)
+def load_dump(path=None):
+    """(block ids, item ids, provenance) from a real Forge registry dump.
+
+    The dump is a snapshot.  `provenance` keeps when it was taken and the TFC version
+    it was taken with, so the report can say when it is too old to be used as truth.
+    """
+    path = path or DUMP_PATH
+    meta = {
+        "path": path,
+        "mtime": None,
+        "taken": "?",
+        "tfc_version": None,
+        "block_total": 0,
+        "item_total": 0,
+    }
+    if not os.path.isfile(path):
+        return set(), set(), meta
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except Exception as exc:  # noqa: BLE001 - a broken dump must not kill the audit
+        print("  [warn] cannot parse runtime dump %s: %s" % (path, exc))
+        return set(), set(), meta
+    meta["mtime"] = os.path.getmtime(path)
+    meta["taken"] = time.strftime("%Y-%m-%d %H:%M", time.localtime(meta["mtime"]))
+    meta["tfc_version"] = data.get("runtime_tfc_version")
     reg = data.get("registries", {})
     blocks = {x.split(":", 1)[1] for x in reg.get("minecraft:block", []) if x.startswith(NS + ":")}
     items = {x.split(":", 1)[1] for x in reg.get("minecraft:item", []) if x.startswith(NS + ":")}
-    return blocks, items
+    meta["block_total"] = len(blocks)
+    meta["item_total"] = len(items)
+    return blocks, items, meta
+
+
+def dump_warnings(meta, newest_source_mtime, dump_only_blocks, dump_blocks):
+    """Why the dump may no longer be truth.  A stale snapshot lies in both directions."""
+    if meta["mtime"] is None:
+        return ["no runtime dump at %s: every expanded id is expander-only" % meta["path"]]
+    out = []
+    if newest_source_mtime and newest_source_mtime > meta["mtime"]:
+        out.append(
+            "dump is %.1f days older than the registration sources (source edits never rewrite it)"
+            % ((newest_source_mtime - meta["mtime"]) / 86400.0)
+        )
+    age = (time.time() - meta["mtime"]) / 86400.0
+    if age > 30:
+        out.append("dump was taken %s, %.0f days ago: re-take it before any delete/add decision"
+                   % (meta["taken"], age))
+    if dump_blocks and len(dump_only_blocks) > max(200, int(0.10 * len(dump_blocks))):
+        out.append(
+            "%d dumped block ids (%.0f%%) are no longer produced by the source: the dump is stale, "
+            "use it for the in_dump cross-check only, never as a delete list"
+            % (len(dump_only_blocks), 100.0 * len(dump_only_blocks) / len(dump_blocks))
+        )
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -1431,12 +1624,17 @@ def audit_texture_chain():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--debug-site", help="e.g. TFCFBlocks.java:333")
-    ap.add_argument("--list", default="", help="A|B|C to print that class")
+    ap.add_argument("--list", default="", help="A|B|C|X to print that class")
     ap.add_argument("--sites", action="store_true", help="report per-register-site expansion counts")
     ap.add_argument("--explain", help="trace one site, e.g. TFCFBlocks.java:291")
     ap.add_argument("--limit", type=int, default=60)
     ap.add_argument("--out", default=os.path.join(ROOT, "reports", "registry-asset-audit.json"))
     ap.add_argument("--dump-ids", default="", help="write the parsed block/item id sets to this JSON path")
+    ap.add_argument(
+        "--dump",
+        default=DUMP_PATH,
+        help="runtime registry dump to cross-check against (default: reports/runtime-registries.json)",
+    )
     args = ap.parse_args()
 
     if args.explain:
@@ -1449,6 +1647,7 @@ def main():
             if fn.endswith(".java"):
                 paths.append(os.path.join(dirpath, fn))
     collect_imports(paths)
+    index_static_sets(paths)
 
     index_enums()
     targets = [p for p in paths if os.path.basename(p) in TARGET_FILES]
@@ -1479,7 +1678,7 @@ def main():
     item_models = index_dir(os.path.join(ASSET_ROOT, "models", "item"))
     lang_zh = load_lang("zh_cn.json")
     lang_en = load_lang("en_us.json")
-    dump_blocks, dump_items = load_dump()
+    dump_blocks, dump_items, dump_meta = load_dump(args.dump)
 
     blocks: dict[str, Site] = {}
     items: dict[str, Site] = {}
@@ -1507,7 +1706,14 @@ def main():
         l_item = has_lang(name, "item")
         lang_ok = l_block if not is_item else (l_item or l_block)
         model_ok = has_bs or has_bm or has_im
-        if not lang_ok and not model_ok:
+        # An id the runtime dump does not contain is *not* a registration, no matter
+        # what the expander claims: the expansion (or the dump) is wrong.  Reporting
+        # it as A ("registered, untextured -> delete the registration") is how three
+        # cleanup rounds ended up deleting resources for phantom ids (rules R47).
+        in_dump = name in (dump_blocks if is_block else dump_items)
+        if not in_dump:
+            cls = "X"
+        elif not lang_ok and not model_ok:
             cls = "A"
         elif not lang_ok:
             cls = "B"
@@ -1527,7 +1733,7 @@ def main():
                 "lang_item": l_item,
                 "class": cls,
                 "site": site.key(),
-                "in_dump": name in (dump_blocks if is_block else dump_items),
+                "in_dump": in_dump,
             }
         )
 
@@ -1535,13 +1741,33 @@ def main():
     print("== expander ==")
     print("  blocks: %d   items: %d   unresolved sites: %d" % (len(blocks), len(items), len(unresolved)))
     print("== registry dump ==")
-    print("  dump blocks: %d   dump items: %d" % (len(dump_blocks), len(dump_items)))
+    print("  %s" % dump_meta["path"])
+    print("  collected %s   TFC %s   dump blocks: %d   dump items: %d"
+          % (dump_meta["taken"], dump_meta["tfc_version"] or "?", len(dump_blocks), len(dump_items)))
     only_src_b = sorted(set(blocks) - dump_blocks)
     only_dump_b = sorted(dump_blocks - set(blocks))
     print("  expander-only blocks: %d     dump-only blocks: %d" % (len(only_src_b), len(only_dump_b)))
+    newest_src = max([os.path.getmtime(p) for p in targets] or [0])
+    for w in dump_warnings(dump_meta, newest_src, only_dump_b, dump_blocks):
+        print("  [warn] %s" % w)
     print("== classification ==")
-    for k in ("A", "B", "C", "OK"):
+    print("  A = registered (in dump) but neither lang nor any model -> delete the registration")
+    print("  X = expander-only: expanded by the source, missing from the dump -> not proven, never delete")
+    for k in ("A", "B", "C", "X", "OK"):
         print("  %s: %d" % (k, counts.get(k, 0)))
+
+    print("== key predicates ==")
+    if PRED_SITES:
+        zero_sites = [p for p in PRED_SITES if p["zero_branches"]]
+        unknown = sum(p["unknown_verdicts"] for p in PRED_SITES)
+        print("  filtered mapOfKeys sites: %d   sites whose predicate excluded every constant: %d   unknown verdicts: %d"
+              % (len(PRED_SITES), len(zero_sites), unknown))
+        for p in (zero_sites or PRED_SITES)[:12]:
+            for b in p["bindings"]:
+                print("    %-22s %-8s %-14s zero-branches=%-3d unknown=%-3d  %s"
+                      % (p["site"], b["var"], b["enum"], p["zero_branches"], p["unknown_verdicts"], b["pred"][:70]))
+    else:
+        print("  none")
 
     missing_models, missing_textures = audit_texture_chain()
     print("== texture chain ==")
@@ -1566,14 +1792,24 @@ def main():
         print("  wrote id whitelist -> %s (%d blocks, %d items)" % (args.dump_ids, len(blocks), len(items)))
 
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
+    dump_provenance = {
+        "path": dump_meta["path"],
+        "collected": dump_meta["taken"],
+        "tfc_version": dump_meta["tfc_version"],
+        "dumped_blocks": dump_meta["block_total"],
+        "dumped_items": dump_meta["item_total"],
+        "warnings": dump_warnings(dump_meta, newest_src, only_dump_b, dump_blocks),
+    }
     with open(args.out, "w", encoding="utf-8") as fh:
         json.dump(
             {
                 "summary": dict(counts),
                 "counts": {"blocks": len(blocks), "items": len(items), "unresolved": len(unresolved)},
+                "dump": dump_provenance,
                 "expander_only_blocks": only_src_b,
                 "dump_only_blocks": only_dump_b[:300],
                 "dump_only_total": len(only_dump_b),
+                "key_predicates": PRED_SITES,
                 # OK rows are omitted on purpose: they are thousands of lines and
                 # carry no action.  Everything below is actionable.
                 "rows": [r for r in rows if r["class"] != "OK"],
@@ -1589,23 +1825,30 @@ def main():
 
     # markdown summary next to the json report
     md_path = os.path.splitext(args.out)[0] + ".md"
-    by_class = {k: [r for r in rows if r["class"] == k] for k in ("A", "B", "C")}
+    by_class = {k: [r for r in rows if r["class"] == k] for k in ("A", "B", "C", "X")}
     groups = collections.OrderedDict()
     for r in by_class["A"]:
         key = "/".join(r["id"].split("/")[:2]) if "/" in r["id"] else r["id"]
         groups.setdefault(key, []).append(r)
     with open(md_path, "w", encoding="utf-8") as fh:
-        fh.write("# 注册 / 资源审计（A/B/C）\n\n")
+        fh.write("# 注册 / 资源审计（A/B/C/X）\n\n")
         fh.write("由 `tools/audit_register_assets.py` 生成。判定依据：展开源码里的 "
                  "`register(...)` 调用（含 `mapOfKeys` / `for` 循环变量），再对照 "
                  "`assets/tfcflorae/{blockstates,models/block,models/item}` 与 `lang/{zh_cn,en_us}.json`，"
-                 "并用 `reports/runtime-registries.json`（真实注册表 dump）交叉验证。\n\n")
+                 "并用 `reports/runtime-registries.json`（真实注册表 dump）交叉验证。"
+                 "**A 类只包含 dump 里确实存在的 id**；dump 里没有的一律进 X（expander-only）。\n\n")
         fh.write("| 类别 | 数量 | 含义 | 处理 |\n|---|---|---|---|\n")
-        fh.write("| A | %d | 注册了但无 lang、无任何模型 | 删除注册 |\n" % len(by_class["A"]))
+        fh.write("| A | %d | 已注册（dump 有），但无 lang、无任何模型 | 删除注册 |\n" % len(by_class["A"]))
         fh.write("| B | %d | 有模型、缺 lang | 补翻译 |\n" % len(by_class["B"]))
         fh.write("| C | %d | 有 lang、缺模型 | 补模型 |\n" % len(by_class["C"]))
+        fh.write("| X | %d | expander-only：源码展开有、dump 没有 | 未获 dump 证实：先修展开器或重采 dump，**不可**据此删资源 |\n"
+                 % len(by_class["X"]))
         fh.write("\n统计：方块 %d、物品 %d；未解析注册点 %d；expander-only %d；dump-only %d。\n"
                  % (len(blocks), len(items), len(unresolved), len(only_src_b), len(only_dump_b)))
+        fh.write("\ndump：`%s`，采集于 %s，TFC %s。\n"
+                 % (dump_meta["path"], dump_meta["taken"], dump_meta["tfc_version"] or "?"))
+        for w in dump_provenance["warnings"]:
+            fh.write("\n> **注意**：%s\n" % w)
         fh.write("\n## A 类（删注册）\n\n")
         for key, items in groups.items():
             fh.write("### %s（%d）\n\n" % (key, len(items)))
@@ -1619,6 +1862,22 @@ def main():
         fh.write("\n## C 类（补模型）\n\n| id | 代码位置 |\n|---|---|\n")
         for r in by_class["C"]:
             fh.write("| `%s` | %s |\n" % (r["id"], r["site"]))
+        fh.write("\n## X 类（expander-only，不可据此删资源）\n\n")
+        fh.write("源码展开出这些 id，但运行期 dump 里没有。可能原因：展开器仍有过近似（谓词/守卫求不出来）、"
+                 "或 dump 早于这批注册。任何一条都要先查清楚，**不能**当成「已注册但缺资源」去删。\n\n")
+        fh.write("| id | 代码位置 | block | item |\n|---|---|---|---|\n")
+        for r in by_class["X"]:
+            fh.write("| `%s` | %s | %s | %s |\n"
+                     % (r["id"], r["site"], "是" if r["block"] else "否", "是" if r["item"] else "否"))
+        fh.write("\n## 关键谓词（mapOfKeys 过滤器）\n\n")
+        if not PRED_SITES:
+            fh.write("无。\n")
+        for p in PRED_SITES:
+            fh.write("- `%s` 产出 %d 个 id；谓词整体排除的分支 %d 个；未知判定 %d 个\n"
+                     % (p["site"], p["names"], p["zero_branches"], p["unknown_verdicts"]))
+            for b in p["bindings"]:
+                fh.write("  - `%s -> %s`（%s，%d 个常量）\n"
+                         % (b["var"], b["pred"], b["enum"], b["constants"]))
     print("markdown -> %s" % md_path)
 
     if args.list:
