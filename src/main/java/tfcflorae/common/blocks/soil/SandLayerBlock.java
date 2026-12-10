@@ -375,7 +375,32 @@ public class SandLayerBlock extends TFCSandBlock implements IFluidLoggable, IFor
          level.setBlock(pos, (BlockState)sandPile.setValue(LAYERS, layers), 3);
       }
 
-      if (sandPile.hasBlockEntity()) {
+      // 世界生成阶段（WorldGenRegion）跳过这次 block entity 查询 —— 它在生成阶段**恒为空**，
+      // 而且是实测到的最大一笔世界生成日志开销。
+      //
+      // 为什么恒为空（逐步核对 1.20.1 + TFC 3.2.30 字节码）：
+      //   1. `WorldGenRegion.setBlock` 对 `hasBlockEntity()` 为真的方块，只往区块里塞一个
+      //      `id = "DUMMY"` 的原始 CompoundTag（因为 chunk status 还是 features/PROTOTYPE），
+      //      并不会创建真正的 BE；
+      //   2. 之后 `WorldGenRegion.getBlockEntity(pos)` 走到 DUMMY 分支 → 调
+      //      `Block.newBlockEntity(pos, state)`；`SandLayerBlock` 用的是 `EntityBlockExtension`，
+      //      它转发到 `ExtendedProperties.newBlockEntity(...)`，而砂层方块的 properties **没有**
+      //      `.blockEntity(...)` 工厂 → 返回 null；
+      //   3. 于是 `getBlockEntity` 落到最后一个分支：`state.hasBlockEntity()` 为真 → 打一行
+      //      `WARN ... Tried to access a block entity before it was created. {}` 并返回 null。
+      //      因为 null 不会被缓存，**每放一格就重来一次**。
+      // 实测（`logs/2026-12-10-4.log.gz`，一次新地形较多的加载）这一行 WARN 出现 **89,955 次**；
+      // 同一会话 "Can't keep up" 出现 14 次。
+      //
+      // 语义等价：`getBlockEntity(pos, SAND_PILE)` 在生成阶段只会返回 `Optional.empty()`
+      // （`be == null` 时 `LevelReader.getBlockEntity(pos, type)` 的默认实现直接 empty），
+      // 所以原来的 `ifPresent(...)` 永远不会执行 —— 跳过它不改变任何方块状态、任何 NBT、
+      // 也不消耗 RNG。**非生成阶段（真正的 ServerLevel）保持原样**，玩家手工堆砂的
+      // hidden-states 恢复逻辑不受影响。
+      final boolean inWorldGen = level instanceof net.minecraft.server.level.WorldGenRegion;
+      if (inWorldGen) {
+         tfcflorae.world.feature.LayerGenSupport.countBlockEntitySkip();
+      } else if (sandPile.hasBlockEntity()) {
          level.getBlockEntity(pos, TFCFBlockEntities.SAND_PILE.get()).ifPresent(entity -> entity.setHiddenStates(state, savedAboveState, byPlayer));
       }
 

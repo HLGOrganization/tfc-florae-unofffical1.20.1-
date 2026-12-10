@@ -108,7 +108,11 @@ public class GravelLayerFeature extends Feature<NoneFeatureConfiguration>
         // origin 不保证 16 对齐 —— placement 第一项是 minecraft:heightmap，横坐标在区块内随机，
         // 所以这个 16x16 循环最多跨 4 个区块；这里按 ChunkPos 缓存，不同区块各建一个（最多 4 个）。
         final Map<Long, ChunkHeightFiller> heightFillers = new HashMap<>(4);
+        // OCEAN_FLOOR 高度图缓存：原来每列一次 level.getHeight(...) → WorldGenRegion.getChunk(...)
+        // + ChunkAccess.getHeight(...)（内含惰性 primeHeightmaps）。逐格结果相同，见 LayerGenSupport.HeightmapCache。
+        final LayerGenSupport.HeightmapCache heightmaps = LayerGenSupport.heightmapCache(level);
 
+        final long tPlace = LayerGenSupport.begin();
         boolean placedAny = false;
         for (int i = 0; i < 16; i++)
         {
@@ -116,7 +120,9 @@ public class GravelLayerFeature extends Feature<NoneFeatureConfiguration>
             {
                 final int x = origin.getX() + i;
                 final int z = origin.getZ() + j;
-                final int y = level.getHeight(Types.OCEAN_FLOOR, x, z);
+                final long tHeight = LayerGenSupport.begin();
+                final int y = LayerGenSupport.oceanFloorHeight(heightmaps, level, x, z);
+                LayerGenSupport.addHeight(tHeight);
                 mutablePos.set(x, y, z);
 
                 if (y < 62 || level.getBlockState(mutablePos).getBlock() instanceof SandLayerBlock)
@@ -136,13 +142,18 @@ public class GravelLayerFeature extends Feature<NoneFeatureConfiguration>
                 //
                 // 判据用 `level.getFluidState(mutablePos)`（世界里的真实流体状态），
                 // 不要用「方块自己的 fluid 属性」——那正是 waterlog 没生效的那条路径。
+                final long tGuard = LayerGenSupport.begin();
                 final FluidState fluidAt = level.getFluidState(mutablePos);
                 if (!fluidAt.isEmpty())
                 {
+                    LayerGenSupport.addGuard(tGuard);
                     continue;
                 }
+                LayerGenSupport.addGuard(tGuard);
 
+                final long tRock = LayerGenSupport.begin();
                 final RegistryRock rockType = TFCFHelpers.rockType(level, mutablePos);
+                LayerGenSupport.addRock(tRock);
                 BlockState gravelLayer = null;
                 if (rockType instanceof Rock rock)
                 {
@@ -194,7 +205,9 @@ public class GravelLayerFeature extends Feature<NoneFeatureConfiguration>
 
                         if (this.hasNearbySandOrIsDryEnough(level, mutablePos, random, false) && hasSturdyFaceNearby && canPlaceInLiquidIfBelowSeaLevel)
                         {
+                            final long tLayerHeight = LayerGenSupport.begin();
                             final int layerHeight = sandLayerHeight(chunkGen, mutablePos, random, false, heightFillers);
+                            LayerGenSupport.addLayerHeight(tLayerHeight);
                             if (layerHeight > 0 || y < 64 && layerHeight > 2)
                             {
                                 gravelLayer = FluidHelpers.fillWithFluid(gravelLayer, level.getFluidState(mutablePos).getType());
@@ -211,6 +224,7 @@ public class GravelLayerFeature extends Feature<NoneFeatureConfiguration>
             }
         }
 
+        LayerGenSupport.endPlace(tPlace);
         return placedAny;
     }
 
@@ -275,7 +289,11 @@ public class GravelLayerFeature extends Feature<NoneFeatureConfiguration>
         ChunkHeightFiller filler = fillerCache == null ? null : fillerCache.get(chunkPos.toLong());
         if (filler == null)
         {
-            filler = chunkGen.createHeightFillerForChunk(chunkPos);
+            // 不再直接 chunkGen.createHeightFillerForChunk(chunkPos)：改走跨 feature 共享的单槽缓存。
+            // 沙层与砾石层在同一线程、同一区块上各需要一次 filler，原来等于把
+            // 「全群系噪声采样器 + 河流采样器 + 岸线采样器」的构建**每区块做两遍**；
+            // 共享后只做一遍。等价性论证见 LayerGenSupport 类注释。
+            filler = LayerGenSupport.heightFiller(chunkGen, chunkPos);
             if (fillerCache != null)
             {
                 fillerCache.put(chunkPos.toLong(), filler);

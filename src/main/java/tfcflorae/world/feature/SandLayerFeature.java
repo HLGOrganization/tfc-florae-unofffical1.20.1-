@@ -72,7 +72,11 @@ public class SandLayerFeature extends Feature<NoneFeatureConfiguration>
         // 每个 ChunkHeightFiller 只建一次（理由与等价性论证见 GravelLayerFeature#sandLayerHeight）；
         // origin 不保证 16 对齐（placement 首项是 minecraft:heightmap），16x16 最多跨 4 个区块，故按 ChunkPos 缓存。
         final Map<Long, ChunkHeightFiller> heightFillers = new HashMap<>(4);
+        // 与砾石层共用同一套缓存（见 LayerGenSupport 类注释）：
+        // heightmap 缓存按区块只 prime 一次，filler 单槽缓存让同一区块在 sand/gravel 之间只建一个 filler。
+        final LayerGenSupport.HeightmapCache heightmaps = LayerGenSupport.heightmapCache(level);
 
+        final long tPlace = LayerGenSupport.begin();
         boolean placedAny = false;
         for (int i = 0; i < 16; i++)
         {
@@ -80,7 +84,9 @@ public class SandLayerFeature extends Feature<NoneFeatureConfiguration>
             {
                 final int x = origin.getX() + i;
                 final int z = origin.getZ() + j;
-                final int y = level.getHeight(Types.OCEAN_FLOOR, x, z);
+                final long tHeight = LayerGenSupport.begin();
+                final int y = LayerGenSupport.oceanFloorHeight(heightmaps, level, x, z);
+                LayerGenSupport.addHeight(tHeight);
                 mutablePos.set(x, y, z);
 
                 if (y < 62 || level.getBlockState(mutablePos).getBlock() instanceof SandLayerBlock)
@@ -91,13 +97,18 @@ public class SandLayerFeature extends Feature<NoneFeatureConfiguration>
                 // 新增守卫（1.18 没有），与砾石层完全同构：整格是流体的位置一律不生成。
                 // 判据、位置、理由见 GravelLayerFeature#place 中的同名守卫 —— 为什么不是 y < 63、
                 // 为什么用 level.getFluidState(pos)，那里写全了，这里不重复。
+                final long tGuard = LayerGenSupport.begin();
                 final FluidState fluidAt = level.getFluidState(mutablePos);
-                if (!fluidAt.isEmpty())
+                final boolean isFluid = !fluidAt.isEmpty();
+                LayerGenSupport.addGuard(tGuard);
+                if (isFluid)
                 {
                     continue;
                 }
 
+                final long tRock = LayerGenSupport.begin();
                 final Colors sandColor = TFCFHelpers.getSandColorTFCF(level, mutablePos, Config.COMMON.toggleCheapSandColourCalculations.get());
+                LayerGenSupport.addRock(tRock);
                 BlockState sandLayer = TFCFBlocks.SAND_LAYERS.get(sandColor).get().defaultBlockState();
 
                 for (Direction facing : Plane.HORIZONTAL)
@@ -117,7 +128,9 @@ public class SandLayerFeature extends Feature<NoneFeatureConfiguration>
 
                         if (this.hasNearbySandOrIsDryEnough(level, mutablePos, random, false) && hasSturdyFaceNearby && canPlaceInLiquidIfBelowSeaLevel)
                         {
+                            final long tLayerHeight = LayerGenSupport.begin();
                             final int layerHeight = sandLayerHeight(chunkGen, mutablePos, random, false, heightFillers);
+                            LayerGenSupport.addLayerHeight(tLayerHeight);
                             if (layerHeight > 0)
                             {
                                 sandLayer = FluidHelpers.fillWithFluid(sandLayer, level.getFluidState(mutablePos).getType());
@@ -133,6 +146,7 @@ public class SandLayerFeature extends Feature<NoneFeatureConfiguration>
             }
         }
 
+        LayerGenSupport.endPlace(tPlace);
         return placedAny;
     }
 
@@ -160,7 +174,8 @@ public class SandLayerFeature extends Feature<NoneFeatureConfiguration>
         ChunkHeightFiller filler = fillerCache == null ? null : fillerCache.get(chunkPos.toLong());
         if (filler == null)
         {
-            filler = chunkGen.createHeightFillerForChunk(chunkPos);
+            // 与砾石层共用 LayerGenSupport 的单槽缓存，理由与等价性见该类注释。
+            filler = LayerGenSupport.heightFiller(chunkGen, chunkPos);
             if (fillerCache != null)
             {
                 fillerCache.put(chunkPos.toLong(), filler);
