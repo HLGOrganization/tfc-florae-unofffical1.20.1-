@@ -2,6 +2,7 @@ package tfcflorae.util;
 
 import java.awt.Color;
 import java.util.Arrays;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -263,53 +264,75 @@ public class TFCFHelpers {
    }
 
    public static RegistryRock rockType(ServerLevel level, BlockPos pos) {
-      RockSettings surfaceRock = ChunkDataProvider.get(level).get(level, pos).getRockData().getRock(pos);
-      if (surfaceRock != null) {
-         for (Rock rockTFC : Rock.values()) {
-            if (surfaceRock.raw() == ((RegistryObject)((Map)TFCBlocks.ROCK_BLOCKS.get(rockTFC)).get(BlockType.RAW)).get()) {
-               return rockTFC;
-            }
-
-            for (TFCFRock rockTFCF : TFCFRock.values()) {
-               // 凝灰岩（TUFF）整套岩石方块由 TFE 提供，rockMapper 给它的是一张**空表**：
-               // TFCF_ROCK_BLOCKS.get(TUFF).get(BlockType.RAW) 返回 null，再 .get() 会 NPE。
-               // 地表岩石是 TFE 的 tuff 时这一步必被走到，所以必须显式跳过。
-               if (rockTFCF == TFCFRock.TUFF) {
-                  continue;
-               }
-               if (surfaceRock.raw() == TFCFBlocks.TFCF_ROCK_BLOCKS.get(rockTFCF).get(BlockType.RAW).get()) {
-                  return rockTFCF;
-               }
-            }
-         }
-      }
-
-      return Rock.GRANITE;
+      return rockType((WorldGenLevel)level, pos);
    }
 
    public static RegistryRock rockType(WorldGenLevel level, BlockPos pos) {
       RockSettings surfaceRock = ChunkDataProvider.get(level).get(level, pos).getRockData().getRock(pos);
-      if (surfaceRock != null) {
-         for (Rock rockTFC : Rock.values()) {
-            if (surfaceRock.raw() == ((RegistryObject)((Map)TFCBlocks.ROCK_BLOCKS.get(rockTFC)).get(BlockType.RAW)).get()) {
-               return rockTFC;
-            }
+      return surfaceRock == null ? Rock.GRANITE : rockTypeOf(surfaceRock.raw());
+   }
 
-            for (TFCFRock rockTFCF : TFCFRock.values()) {
-               // 凝灰岩（TUFF）整套岩石方块由 TFE 提供，rockMapper 给它的是一张**空表**：
-               // TFCF_ROCK_BLOCKS.get(TUFF).get(BlockType.RAW) 返回 null，再 .get() 会 NPE。
-               // 地表岩石是 TFE 的 tuff 时这一步必被走到，所以必须显式跳过。
-               if (rockTFCF == TFCFRock.TUFF) {
-                  continue;
-               }
-               if (surfaceRock.raw() == TFCFBlocks.TFCF_ROCK_BLOCKS.get(rockTFCF).get(BlockType.RAW).get()) {
-                  return rockTFCF;
-               }
+   /**
+    * 「地表 raw 方块 → 岩石枚举」查表的惰性索引。
+    * <p>
+    * 1.18 原件是「双层枚举 + 逐个比较 raw 方块」：最坏 20×(1+10)=220 条
+    * {@code ROCK_BLOCKS.get(岩石).get(BlockType.RAW).get()} 链式查表，外加 20 次
+    * {@code TFCFRock.values()} 的数组克隆（{@code values()} 每次返回副本）。30 条岩石里
+    * 每命中一条仍要跑完整轮内层，落在 {@code GravelLayerFeature#place} 里就是**逐列**一次
+    * （每区块最多 256 次），实测是区块生成里除 ChunkHeightFiller 之外最大的一笔固定开销。
+    * <p>
+    * 换成「启动后建一次身份表 + 一次 get」，返回值与逐条比较**完全一致**：
+    * <ul>
+    *   <li>建表顺序与原来的嵌套顺序相同（TFC 岩石 k → 该轮内全部本模组岩石），
+    *       所以「两种岩石共用同一个 raw 方块时谁先命中」也与原来一致；</li>
+    *   <li>{@code putIfAbsent} 对应原来的「先命中先返回」；</li>
+    *   <li>表里没有的 raw → 仍然回落 {@link Rock#GRANITE}（原来循环跑完的返回值）。</li>
+    * </ul>
+    * <b>为什么是惰性建表而不是静态初始化：</b>本项目的 {@code TFCFBlocks.TCF_ROCK_BLOCKS}
+    * 是在自己的静态初始化里填的，若在类初始化阶段就建表，会踩到「两个注册表类互相引用 → 拿到半初始化对象」
+    * 的老问题（rules R6）。这里推迟到第一次世界生成调用（此时注册表已冻结、Block 实例不再变化），
+    * 之后只读 volatile，不存在失效与重入问题。
+    */
+   private static volatile Map<Block, RegistryRock> ROCK_TYPE_BY_RAW;
+
+   private static RegistryRock rockTypeOf(Block raw) {
+      Map<Block, RegistryRock> index = ROCK_TYPE_BY_RAW;
+      if (index == null) {
+         synchronized (TFCFHelpers.class) {
+            index = ROCK_TYPE_BY_RAW;
+            if (index == null) {
+               ROCK_TYPE_BY_RAW = index = buildRockTypeByRaw();
             }
          }
       }
 
-      return Rock.GRANITE;
+      RegistryRock rock = index.get(raw);
+      return rock != null ? rock : Rock.GRANITE;
+   }
+
+   @SuppressWarnings("unchecked")
+   private static Map<Block, RegistryRock> buildRockTypeByRaw() {
+      Map<Block, RegistryRock> index = new IdentityHashMap<>(32);
+
+      for (Rock rockTFC : Rock.values()) {
+         index.putIfAbsent(((RegistryObject<Block>)((Map)TFCBlocks.ROCK_BLOCKS.get(rockTFC)).get(BlockType.RAW)).get(), rockTFC);
+
+         for (TFCFRock rockTFCF : TFCFRock.values()) {
+            // 凝灰岩（TUFF）整套岩石方块由 TFE 提供，rockMapper 给它的是一张**空表**：
+            // TFCF_ROCK_BLOCKS.get(TUFF).get(BlockType.RAW) 返回 null，再 .get() 会 NPE。
+            // 地表岩石是 TFE 的 tuff 时这一步必被走到，所以必须显式跳过。
+            if (rockTFCF == TFCFRock.TUFF) {
+               continue;
+            }
+            Map<BlockType, RegistryObject<Block>> rockBlocks = TFCFBlocks.TFCF_ROCK_BLOCKS.get(rockTFCF);
+            RegistryObject<Block> raw = rockBlocks == null ? null : rockBlocks.get(BlockType.RAW);
+            if (raw != null) {
+               index.putIfAbsent(raw.get(), rockTFCF);
+            }
+         }
+      }
+
+      return index;
    }
 
    public static RegistrySoilVariant getSoilVariant(WorldGenLevel level, BlockPos pos) {

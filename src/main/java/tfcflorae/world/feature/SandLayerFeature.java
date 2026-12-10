@@ -1,11 +1,14 @@
 package tfcflorae.world.feature;
 
+import java.util.HashMap;
+import java.util.Map;
 import com.mojang.serialization.Codec;
 
 import net.dries007.tfc.common.blocks.GroundcoverBlock;
 import net.dries007.tfc.common.fluids.FluidHelpers;
 import net.dries007.tfc.util.EnvironmentHelpers;
 import net.dries007.tfc.util.Helpers;
+import net.dries007.tfc.world.ChunkHeightFiller;
 import net.dries007.tfc.world.TFCChunkGenerator;
 import net.dries007.tfc.world.chunkdata.ChunkData;
 import net.dries007.tfc.world.chunkdata.ChunkDataProvider;
@@ -39,6 +42,8 @@ import tfcflorae.util.TFCFHelpers;
  * 且只有 {@code sandLayerHeight > 0} 才放置（砾石层多一条 {@code y < 64 && > 2}）。
  * 1.18 没有的「水下整列跳过」守卫在这里同样生效（判据与理由见 {@link GravelLayerFeature} 的类注释）。
  * 两处「看着像 bug」的地方同样**刻意保持原样**（见 {@link GravelLayerFeature} 的类注释）。
+ * 4 方向循环只在**成功放置之后** {@code break}，等价性论证见 {@link GravelLayerFeature} 的类注释
+ * （1.18 的两份副本逐行相同，这条性能改动也保持一致）。
  */
 public class SandLayerFeature extends Feature<NoneFeatureConfiguration>
 {
@@ -64,6 +69,9 @@ public class SandLayerFeature extends Feature<NoneFeatureConfiguration>
         final BlockPos origin = context.origin();
         final RandomSource random = context.random();
         final BlockPos.MutableBlockPos mutablePos = new BlockPos.MutableBlockPos();
+        // 每个 ChunkHeightFiller 只建一次（理由与等价性论证见 GravelLayerFeature#sandLayerHeight）；
+        // origin 不保证 16 对齐（placement 首项是 minecraft:heightmap），16x16 最多跨 4 个区块，故按 ChunkPos 缓存。
+        final Map<Long, ChunkHeightFiller> heightFillers = new HashMap<>(4);
 
         boolean placedAny = false;
         for (int i = 0; i < 16; i++)
@@ -109,12 +117,15 @@ public class SandLayerFeature extends Feature<NoneFeatureConfiguration>
 
                         if (this.hasNearbySandOrIsDryEnough(level, mutablePos, random, false) && hasSturdyFaceNearby && canPlaceInLiquidIfBelowSeaLevel)
                         {
-                            final int layerHeight = sandLayerHeight(chunkGen, mutablePos, random, false);
+                            final int layerHeight = sandLayerHeight(chunkGen, mutablePos, random, false, heightFillers);
                             if (layerHeight > 0)
                             {
                                 sandLayer = FluidHelpers.fillWithFluid(sandLayer, level.getFluidState(mutablePos).getType());
                                 SandLayerBlock.placeSandPileStatic(level, sandLayer, mutablePos, level.getBlockState(mutablePos), layerHeight, false, shouldWaterLog);
                                 placedAny = true;
+                                // 同砾石层：放置成功后原地已是 SandLayerBlock，后 3 次必在 canReplace 处短路
+                                // （不放置、不消耗 RNG），故 break 不改变输出。论证见 GravelLayerFeature 类注释。
+                                break;
                             }
                         }
                     }
@@ -134,10 +145,29 @@ public class SandLayerFeature extends Feature<NoneFeatureConfiguration>
     /** 1.18 的逐层高度公式，未做任何改动（与 {@link GravelLayerFeature#sandLayerHeight} 逐行相同，1.18 就是两份副本）。 */
     public static int sandLayerHeight(TFCChunkGenerator chunkGen, BlockPos inputPos, RandomSource random, boolean isShort)
     {
-        final BlockPos pos = new BlockPos(inputPos.getX(), inputPos.getY() - 1, inputPos.getZ());
-        final int y1 = pos.getY();
-        final ChunkPos chunkPos = new ChunkPos(pos);
-        final double actualHeight = chunkGen.createHeightFillerForChunk(chunkPos).sampleHeight(pos.getX(), pos.getZ());
+        return sandLayerHeight(chunkGen, inputPos, random, isShort, null);
+    }
+
+    /**
+     * 与 {@link GravelLayerFeature#sandLayerHeight(TFCChunkGenerator, BlockPos, RandomSource, boolean, Map)} 逐行相同：
+     * {@code fillerCache} 只决定 filler 从哪儿来，公式与 RNG 消耗完全不变（等价性论证写在那边的注释里）。
+     */
+    public static int sandLayerHeight(TFCChunkGenerator chunkGen, BlockPos inputPos, RandomSource random, boolean isShort, Map<Long, ChunkHeightFiller> fillerCache)
+    {
+        final int y1 = inputPos.getY() - 1;
+        final ChunkPos chunkPos = new ChunkPos(inputPos.getX(), inputPos.getZ());
+
+        ChunkHeightFiller filler = fillerCache == null ? null : fillerCache.get(chunkPos.toLong());
+        if (filler == null)
+        {
+            filler = chunkGen.createHeightFillerForChunk(chunkPos);
+            if (fillerCache != null)
+            {
+                fillerCache.put(chunkPos.toLong(), filler);
+            }
+        }
+
+        final double actualHeight = filler.sampleHeight(inputPos.getX(), inputPos.getZ());
         final double actualHeightToInt = Mth.floor(actualHeight);
         if (actualHeightToInt < (double) y1 && y1 > 62)
         {

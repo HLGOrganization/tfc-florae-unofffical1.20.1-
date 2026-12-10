@@ -1,5 +1,6 @@
 package tfcflorae.world.feature;
 
+import java.util.HashMap;
 import java.util.Map;
 import com.mojang.serialization.Codec;
 
@@ -9,6 +10,7 @@ import net.dries007.tfc.common.fluids.FluidHelpers;
 import net.dries007.tfc.util.EnvironmentHelpers;
 import net.dries007.tfc.util.Helpers;
 import net.dries007.tfc.util.registry.RegistryRock;
+import net.dries007.tfc.world.ChunkHeightFiller;
 import net.dries007.tfc.world.TFCChunkGenerator;
 import net.dries007.tfc.world.biome.BiomeExtension;
 import net.dries007.tfc.world.biome.TFCBiomes;
@@ -58,6 +60,23 @@ import tfcflorae.util.TFCFHelpers;
  *       同一坐标重复尝试放置 4 次（实测等价于提高该列权重）；</li>
  *   <li>外层 {@code y >= 62} 与内层 {@code y <= 62} 的交集只有 {@code y == 62}。</li>
  * </ol>
+ * <h2>关于 4 方向循环（性能改动，不改变分布）</h2>
+ * 4 次「尝试」都保留着，只在一格**成功放置之后** {@code break}。为什么这是等价的：
+ * <ul>
+ *   <li>成功放置后 {@code mutablePos} 上是 {@link SandLayerBlock}（{@code rock/gravel_layer/<岩石>} 与
+ *       {@code sand/sand_layer/<颜色>} 两种都是 {@code SandLayerBlock}，见 {@code TFCFRock.GRAVEL_LAYER}
+ *       与 {@code TFCFBlocks.sandLayerMap}）；</li>
+ *   <li>后 3 次与第 1 次的唯一差别是 {@code facing}，而 {@code facing} 只被
+ *       {@code hasSturdyFaceNearby} 用到，它排在 {@code canReplace(...)} **之后**；</li>
+ *   <li>对 SandLayerBlock 来说 {@code canReplace} 恒为 false：不在 {@code tfc:can_be_snow_piled}
+ *       （本模组两个同名标签文件已核，0 条 layer），{@code FluidHelpers.isAirOrEmptyFluid} 为 false
+ *       （非空气、非液体方块本身），不在 {@code tfc:single_block_replaceable}，不是 {@code GroundcoverBlock}，
+ *       {@code state.liquid()} 为 false；</li>
+ *   <li>{@code canReplace} 不读也不消耗 {@code RandomSource}，所以 RNG 序列不变。</li>
+ * </ul>
+ * 结论：后 3 次原本就只是「读 4 个方块状态然后短路」，既不会放置也不会多消耗 RNG，{@code break} 前后逐格相同。
+ * 注意：**只在成功放置后** break；放置失败（{@code layerHeight <= 0}）时仍然继续试剩下 3 个方向，
+ * 那条路径上每次都会重新抽一次 {@code nextGaussian}，动它会真的改变分布。
  */
 public class GravelLayerFeature extends Feature<NoneFeatureConfiguration>
 {
@@ -85,6 +104,10 @@ public class GravelLayerFeature extends Feature<NoneFeatureConfiguration>
         final BlockPos origin = context.origin();
         final RandomSource random = context.random();
         final BlockPos.MutableBlockPos mutablePos = new BlockPos.MutableBlockPos();
+        // 每个 ChunkHeightFiller 只建一次（见 sandLayerHeight 的注释）。
+        // origin 不保证 16 对齐 —— placement 第一项是 minecraft:heightmap，横坐标在区块内随机，
+        // 所以这个 16x16 循环最多跨 4 个区块；这里按 ChunkPos 缓存，不同区块各建一个（最多 4 个）。
+        final Map<Long, ChunkHeightFiller> heightFillers = new HashMap<>(4);
 
         boolean placedAny = false;
         for (int i = 0; i < 16; i++)
@@ -171,12 +194,16 @@ public class GravelLayerFeature extends Feature<NoneFeatureConfiguration>
 
                         if (this.hasNearbySandOrIsDryEnough(level, mutablePos, random, false) && hasSturdyFaceNearby && canPlaceInLiquidIfBelowSeaLevel)
                         {
-                            final int layerHeight = sandLayerHeight(chunkGen, mutablePos, random, false);
+                            final int layerHeight = sandLayerHeight(chunkGen, mutablePos, random, false, heightFillers);
                             if (layerHeight > 0 || y < 64 && layerHeight > 2)
                             {
                                 gravelLayer = FluidHelpers.fillWithFluid(gravelLayer, level.getFluidState(mutablePos).getType());
                                 SandLayerBlock.placeSandPileStatic(level, gravelLayer, mutablePos, level.getBlockState(mutablePos), layerHeight, false, shouldWaterLog);
                                 placedAny = true;
+                                // 提前退出 4 方向循环：这一格已经放好了，后 3 次必然在 canReplace 处失败
+                                // （原地已是 SandLayerBlock），既不会放置也不会消耗 RNG，所以 break 不改变结果。
+                                // 完整论证见类注释「关于 4 方向循环」。
+                                break;
                             }
                         }
                     }
@@ -212,13 +239,50 @@ public class GravelLayerFeature extends Feature<NoneFeatureConfiguration>
         return state.isAir() || state.liquid();
     }
 
-    /** 1.18 的逐层高度公式，未做任何改动（与 {@link SandLayerFeature} 里的同名方法逐行相同）。 */
+    /** 1.18 的逐层高度公式，未做任何改动。 */
     public static int sandLayerHeight(TFCChunkGenerator chunkGen, BlockPos inputPos, RandomSource random, boolean isShort)
     {
-        final BlockPos pos = new BlockPos(inputPos.getX(), inputPos.getY() - 1, inputPos.getZ());
-        final int y1 = pos.getY();
-        final ChunkPos chunkPos = new ChunkPos(pos);
-        final double actualHeight = chunkGen.createHeightFillerForChunk(chunkPos).sampleHeight(pos.getX(), pos.getZ());
+        return sandLayerHeight(chunkGen, inputPos, random, isShort, null);
+    }
+
+    /**
+     * 1.18 的逐层高度公式，未做任何改动；{@code fillerCache} 只影响「filler 从哪儿来」。
+     * <p>
+     * 1.18 原件每调用一次就 {@code createHeightFillerForChunk(new ChunkPos(pos))} 一次。实测（TFC 3.2.30 字节码
+     * + 直接调用 {@code ChunkBiomeSampler.sampleBiomes} 的基准）这一次调用要：
+     * 建 16+49 张 {@code Object2DoubleOpenHashMap}、跑 <b>5265</b> 次 {@code sampler.get(x,z)}（每次是一个
+     * 群系查询）、再建 per-biome / per-river-blend 的噪声采样器和 {@code OpenSimplex2D}。
+     * 而它本该「每区块一次」（TFC 自己就是每区块建一个 filler 再采 256 列）。
+     * <p>
+     * 缓存不改变结果，理由：
+     * <ol>
+     *   <li>{@code createHeightFillerForChunk(ChunkPos)} 的全部输入只有 ChunkPos（群系权重表按该 ChunkPos 采样，
+     *       噪声采样器的种子是常量），同一 ChunkPos 每次得到等价实例；</li>
+     *   <li>{@code ChunkHeightFiller.sampleHeight(x, z)} 的 {@code setupColumn} 只做
+     *       {@code blockX=x; blockZ=z; localX=x&15; localZ=z&15}，其余内部缓存
+     *       （{@code columnBiomeNoiseSamplers}、{@code riverBlendWeights}）每次采样开头就 clear/重填
+     *       —— 所以「复用实例的第 N 次采样」与「新建实例的第 1 次采样」逐位相同，**与调用顺序无关**。
+     *       （以上均由 TFC 3.2.30 的 javap 字节码核对：setupColumn / sampleHeight / sampleColumnHeightAndBiome）</li>
+     *   <li>它完全不碰 {@code RandomSource}，RNG 的消耗次数与顺序不变。</li>
+     * </ol>
+     */
+    public static int sandLayerHeight(TFCChunkGenerator chunkGen, BlockPos inputPos, RandomSource random, boolean isShort, Map<Long, ChunkHeightFiller> fillerCache)
+    {
+        // 1.18 原件是 `new BlockPos(x, y - 1, z)` 再 `new ChunkPos(pos)`；ChunkPos 只取 x/z，y 无关。
+        final int y1 = inputPos.getY() - 1;
+        final ChunkPos chunkPos = new ChunkPos(inputPos.getX(), inputPos.getZ());
+
+        ChunkHeightFiller filler = fillerCache == null ? null : fillerCache.get(chunkPos.toLong());
+        if (filler == null)
+        {
+            filler = chunkGen.createHeightFillerForChunk(chunkPos);
+            if (fillerCache != null)
+            {
+                fillerCache.put(chunkPos.toLong(), filler);
+            }
+        }
+
+        final double actualHeight = filler.sampleHeight(inputPos.getX(), inputPos.getZ());
         final double actualHeightToInt = Mth.floor(actualHeight);
         if (actualHeightToInt < (double) y1 && y1 > 62)
         {
