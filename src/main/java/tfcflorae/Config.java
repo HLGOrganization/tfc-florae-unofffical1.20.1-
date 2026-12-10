@@ -57,11 +57,11 @@ public class Config {
          .comment("Toggles generation of sand dunes in deserts. Disabling this (false) will shorten world generation time.")
          .define("enableDunes", false);
       this.enableSandLayers = builder.apply("enableSandLayers")
-         .comment("Toggles generation of sand layers. Disabling this (false) will shorten world generation time.")
-         .define("enableSandLayers", true);
+         .comment("Toggles generation of sand layers. EXPERIMENTAL / DEFAULT OFF: the layer feature measures extremely expensive during chunk generation (it builds a ChunkHeightFiller per chunk, which allocates every biome noise sampler), and world loading becomes noticeably slower when enabled. The blocks, loot tables and recipes are always registered; only the natural world generation is gated by this. Enable only if you can accept the chunk generation cost.")
+         .define("enableSandLayers", false);
       this.enableGravelLayers = builder.apply("enableGravelLayers")
-         .comment("Toggles generation of gravel layers. Disabling this (false) will shorten world generation time.")
-         .define("enableGravelLayers", true);
+         .comment("Toggles generation of gravel layers. EXPERIMENTAL / DEFAULT OFF: same perf caveat as enableSandLayers above. The blocks, loot tables and recipes are always registered; only natural world generation is gated by this.")
+         .define("enableGravelLayers", false);
       this.enableUndergroundRivers = builder.apply("enableUndergroundRivers")
          .comment("Toggles generation of underground rivers.")
          .define("enableUndergroundRivers", false);
