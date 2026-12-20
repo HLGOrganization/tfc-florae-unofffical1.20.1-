@@ -6,6 +6,7 @@ import net.dries007.tfc.common.blocks.ExtendedProperties;
 import net.dries007.tfc.common.blocks.TFCBlockStateProperties;
 import net.dries007.tfc.common.blocks.TFCBlocks;
 import net.dries007.tfc.common.blocks.plant.TFCBushBlock;
+import net.dries007.tfc.common.capabilities.food.FoodCapability;
 import net.dries007.tfc.common.blocks.soil.SoilBlockType;
 import net.dries007.tfc.common.blocks.soil.SoilBlockType.Variant;
 import net.dries007.tfc.config.TFCConfig;
@@ -20,7 +21,11 @@ import net.minecraft.core.particles.ParticleType;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -31,9 +36,11 @@ import net.minecraft.world.level.block.state.BlockBehaviour.OffsetType;
 import net.minecraft.world.level.block.state.StateDefinition.Builder;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.common.Tags.Blocks;
+import net.minecraftforge.items.ItemHandlerHelper;
 import net.minecraftforge.registries.RegistryObject;
 import tfcflorae.Config;
 import tfcflorae.client.particle.TFCFParticles;
@@ -124,6 +131,52 @@ public abstract class FungiBlock extends TFCBushBlock {
             );
          }
       }
+   }
+
+   /**
+    * 空手右键摘下蘑菇：方块消失，对应的蘑菇物品进玩家背包（背包满则掉在脚边）。
+    * <p>
+    * 四种菌方块（{@link FungiBlock} / {@link FungiEpiphyteBlock} / {@link FungiEpiphyteSolidBlock} /
+    * {@link FungiEpiphyteCeilingBlock}，共 27 个）共用这一份实现，各自的 {@code use} 只转调这里。
+    * <p>
+    * 语义照 TFC 的「右键捡起地面覆盖物」{@code net.dries007.tfc.common.blocks.GroundcoverBlock#use}（R46）：
+    * 服务端用 {@code ItemHandlerHelper.giveItemToPlayer} 直接给物品，再 {@code level.destroyBlock(pos, false)}
+    * 只移除方块、不走掉落表（空手碰掉落表也拿不到东西 —— 菌的掉落表要求 {@code tfc:sharp_tools}）。
+    * 破坏音与碎块粒子由 {@code destroyBlock} 发出的 level event 2001 用
+    * {@code state.getSoundType().getBreakSound()} 播放，不硬编码音效。
+    * <p>
+    * 物品用 {@code new ItemStack(state.getBlock())}（{@code Item.byBlock} → 注册的 {@code FungusBlockItem}）
+    * 取，不写死注册名；再显式 {@code FoodCapability.updateFoodDecayOnCreate} 记下生产日期（保质期从摘下时算），
+    * 不依赖 TFC 3.2.30 才有的 {@code Helpers.initFoodCapability}（编译用的 3.2.26 里没有它）。
+    * <p>
+    * 与 TFC 的 GroundcoverBlock 唯一不同：TFC 不看手里拿什么，这里只在「主手空手」时接管。
+    * 否则会抢掉手持蘑菇物品的 {@code BlockItem#useOn}（放置 / 放置不了就吃）与其它方块的放置路径；
+    * 副手直接 PASS —— {@code use} 会按手各调用一次，副手再摘一次就重复了。
+    * <p>
+    * 潜行不另作判断：TFC 的 {@code ForgeEventHandler#onPlayerRightClickBlockLowestPriority} 对空主手
+    * 不分潜行地调用 {@code state.use}，其潜行专属交互只有 {@code Drinkable#attemptDrink}（只对含水流体块生效），
+    * 与菌方块不冲突，所以蹲着右键一样能摘。
+    */
+   public static InteractionResult pickUpByHand(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand) {
+      if (hand != InteractionHand.MAIN_HAND || !player.getItemInHand(hand).isEmpty()) {
+         return InteractionResult.PASS;
+      }
+
+      if (!level.isClientSide) {
+         final ItemStack mushroom = new ItemStack(state.getBlock());
+         if (!mushroom.isEmpty()) {
+            FoodCapability.updateFoodDecayOnCreate(mushroom);
+            ItemHandlerHelper.giveItemToPlayer(player, mushroom);
+         }
+
+         level.destroyBlock(pos, false);
+      }
+
+      return InteractionResult.sidedSuccess(level.isClientSide);
+   }
+
+   public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+      return pickUpByHand(state, level, pos, player, hand);
    }
 
    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
