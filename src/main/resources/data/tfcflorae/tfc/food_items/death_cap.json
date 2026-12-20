@@ -1,0 +1,9 @@
+{
+  "ingredient": {
+    "item": "tfcflorae:plant/death_cap"
+  },
+  "hunger": 3,
+  "saturation": 0,
+  "decay_modifier": 2.0,
+  "protein": 1.5
+}

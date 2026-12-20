@@ -42,6 +42,7 @@ import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.pathfinder.BlockPathTypes;
 import org.jetbrains.annotations.Nullable;
 import tfcflorae.common.blocks.TFCFBlocks;
+import tfcflorae.common.items.FungusBlockItem;
 import tfcflorae.common.items.TFCFFood;
 import tfcflorae.common.items.TFCFItems;
 import tfcflorae.util.climate.TFCFClimateRanges;
@@ -385,7 +386,35 @@ public enum TFCFPlant implements RegistryPlant {
 
    @Nullable
    public Function<Block, BlockItem> createBlockItem(Properties properties) {
-      return this.needsItem() ? block -> this.type.blockItemFactory.apply(block, properties) : null;
+      if (!this.needsItem()) {
+         return null;
+      }
+      // 菌类物品（蘑菇）要能生吃：属性复用同种烤熟版（tfcflorae:food/roasted_<name>）的 FoodProperties，
+      // 见 FungusBlockItem；TFC 数值另由 data/tfcflorae/tfc/food_items/<name>.json 提供。
+      final TFCFFood roasted = this.getRoastedFood();
+      if (roasted != null) {
+         return block -> new FungusBlockItem(block, properties, roasted);
+      }
+      return block -> this.type.blockItemFactory.apply(block, properties);
+   }
+
+   /**
+    * 是否为菌类（蘑菇）植物：与 {@link TFCFPlant.BlockType} 的四个 FUNGI_* 类型对应，共 27 种。
+    */
+   public boolean isFungus() {
+      return this.type == TFCFPlant.BlockType.FUNGI
+         || this.type == TFCFPlant.BlockType.FUNGI_EPIPHYTE
+         || this.type == TFCFPlant.BlockType.FUNGI_EPIPHYTE_SOLID
+         || this.type == TFCFPlant.BlockType.FUNGI_EPIPHYTE_HANGING;
+   }
+
+   /**
+    * 该菌类对应的烤熟版食物枚举项（{@code ROASTED_<NAME>}）；非菌类返回 {@code null}。
+    * 27 个菌类与 {@link TFCFFood} 的 ROASTED_* 项一一同名，缺项会在启动时直接抛错（fail-closed）。
+    */
+   @Nullable
+   public TFCFFood getRoastedFood() {
+      return this.isFungus() ? TFCFFood.valueOf("ROASTED_" + this.name()) : null;
    }
 
    public int stageFor(Month month) {
