@@ -1,9 +1,6 @@
 {
   "replace": false,
   "values": [
-    "tfcflorae:compact_dirt/loam",
-    "tfcflorae:compact_dirt/sandy_loam",
-    "tfcflorae:compact_dirt/silt",
     "tfcflorae:earthenware_clay/loam",
     "tfcflorae:earthenware_clay/sandy_loam",
     "tfcflorae:earthenware_clay/silt",

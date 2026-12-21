@@ -3,7 +3,6 @@ package tfcflorae;
 import com.mojang.logging.LogUtils;
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.Map;
 import javax.annotation.Nonnull;
 import net.dries007.tfc.common.blockentities.AbstractFirepitBlockEntity;
 import net.dries007.tfc.common.blockentities.FirepitBlockEntity;
@@ -11,8 +10,6 @@ import net.dries007.tfc.common.blocks.TFCBlocks;
 import net.dries007.tfc.common.blocks.rock.LooseRockBlock;
 import net.dries007.tfc.common.blocks.rock.Rock;
 import net.dries007.tfc.common.blocks.rock.Rock.BlockType;
-import net.dries007.tfc.common.blocks.soil.SoilBlockType;
-import net.dries007.tfc.common.blocks.soil.SoilBlockType.Variant;
 import net.dries007.tfc.common.blocks.wood.TFCSaplingBlock;
 import net.dries007.tfc.util.EnvironmentHelpers;
 import net.dries007.tfc.util.Helpers;
@@ -40,7 +37,6 @@ import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.common.ToolActions;
 import net.minecraftforge.event.AddPackFindersEvent;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.entity.item.ItemExpireEvent;
@@ -49,7 +45,6 @@ import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.forgespi.locating.IModFile;
-import net.minecraftforge.registries.RegistryObject;
 import org.slf4j.Logger;
 import tfcflorae.common.TFCFTags;
 import tfcflorae.common.blocks.TFCFBlocks;
@@ -162,29 +157,6 @@ public class TFCFForgeEventHandler {
          event.setCancellationResult(InteractionResult.SUCCESS);
          event.setCanceled(true);
          return;
-      }
-
-      for (Variant variant : Variant.values()) {
-         // packed_mud 不再注册，泥巴铲平的转换一并去掉
-         if (block == ((RegistryObject)((Map)TFCBlocks.SOIL.get(SoilBlockType.DIRT)).get(variant)).get()
-            && event.getHand() == InteractionHand.MAIN_HAND
-            && event.getItemStack().canPerformAction(ToolActions.SHOVEL_FLATTEN)) {
-            level.setBlockAndUpdate(pos, ((Block)TFCFBlocks.TFCSOIL.get(TFCFSoil.COMPACT_DIRT).get(variant).get()).defaultBlockState());
-            event.setCancellationResult(InteractionResult.SUCCESS);
-         }
-      }
-
-      for (TFCFSoil.TFCFVariant variant : TFCFSoil.TFCFVariant.values()) {
-         // TFE 变体只在多石土一族注册，TFCFSOIL 里没有它们，直接跳过
-         if (variant.isTfeOnly()) {
-            continue;
-         }
-         if (block == TFCFBlocks.TFCFSOIL.get(TFCFSoil.DIRT).get(variant).get()
-            && event.getHand() == InteractionHand.MAIN_HAND
-            && event.getItemStack().canPerformAction(ToolActions.SHOVEL_FLATTEN)) {
-            level.setBlockAndUpdate(pos, ((Block)TFCFBlocks.TFCFSOIL.get(TFCFSoil.COMPACT_DIRT).get(variant).get()).defaultBlockState());
-            event.setCancellationResult(InteractionResult.SUCCESS);
-         }
       }
 
       event.setCancellationResult(InteractionResult.PASS);

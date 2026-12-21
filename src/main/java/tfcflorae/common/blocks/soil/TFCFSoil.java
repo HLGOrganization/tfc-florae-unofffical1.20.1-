@@ -127,13 +127,11 @@ public enum TFCFSoil {
          )
    ),
    COARSE_DIRT(
-      (self, variant) -> new CompactDirtBlock(
-            Properties.of().mapColor(MapColor.DIRT).strength(0.5F).sound(SoundType.GRAVEL),
-            (Supplier<? extends Block>)TFCFBlocks.TFCFSOIL.get(DIRT).get(variant)
+      (self, variant) -> new Block(
+            Properties.of().mapColor(MapColor.DIRT).strength(0.5F).sound(SoundType.GRAVEL)
          ),
-      (self, variant) -> new CompactDirtBlock(
-            Properties.of().mapColor(MapColor.DIRT).strength(0.5F).sound(SoundType.GRAVEL),
-            (Supplier<? extends Block>)((Map)TFCBlocks.SOIL.get(SoilBlockType.DIRT)).get(variant)
+      (self, variant) -> new Block(
+            Properties.of().mapColor(MapColor.DIRT).strength(0.5F).sound(SoundType.GRAVEL)
          )
    ),
    PODZOL(
@@ -411,16 +409,6 @@ public enum TFCFSoil {
             (Supplier)TFCFBlocks.TFCSOIL.get(SPARSE_GRASS_PATH).get(variant),
             (Supplier)((Map)TFCBlocks.SOIL.get(SoilBlockType.FARMLAND)).get(variant)
          )
-   ),
-   COMPACT_DIRT(
-      (self, variant) -> new CompactDirtBlock(
-            Properties.of().mapColor(MapColor.DIRT).strength(0.75F).sound(TFCFSounds.MUD).requiresCorrectToolForDrops(),
-            (Supplier<? extends Block>)TFCFBlocks.TFCFSOIL.get(self.transform()).get(variant)
-         ),
-      (self, variant) -> new CompactDirtBlock(
-            Properties.of().mapColor(MapColor.DIRT).strength(0.75F).sound(TFCFSounds.MUD).requiresCorrectToolForDrops(),
-            (Supplier<? extends Block>)((Map)TFCBlocks.SOIL.get(SoilBlockType.DIRT)).get(variant)
-         )
    );
 
    public static final TFCFSoil[] VALUES = values();
@@ -477,7 +465,6 @@ public enum TFCFSoil {
          case ROOTED_DIRT:
          case MUD_BRICKS:
          case DRYING_BRICKS:
-         case COMPACT_DIRT:
          case COARSE_DIRT:
          case MYCELIUM_DIRT:
          case PODZOL:

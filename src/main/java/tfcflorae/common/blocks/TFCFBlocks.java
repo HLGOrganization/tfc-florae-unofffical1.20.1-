@@ -765,7 +765,7 @@ public final class TFCFBlocks {
    public static final RegistryObject<Block> MINERAL_SHEET = register(
       "mineral/mineral_sheet",
       () -> new MineralSheetBlock(
-            ExtendedProperties.of(MapColor.TERRACOTTA_GRAY).requiresCorrectToolForDrops()
+            ExtendedProperties.of(MapColor.TERRACOTTA_GRAY)
                .strength(0.5F, 4.0F)
                .sound(TFCSounds.CHARCOAL)
                .noCollission()

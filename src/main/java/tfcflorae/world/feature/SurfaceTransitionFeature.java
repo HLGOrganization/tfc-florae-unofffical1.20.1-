@@ -912,7 +912,6 @@ public class SurfaceTransitionFeature extends Feature<SurfaceTransitionConfig>
             || p.startsWith("clay/")
             || p.startsWith("mud/")
             || p.startsWith("coarse_dirt/")
-            || p.startsWith("compact_dirt/")
             || p.startsWith("rooted_dirt/")
             || p.startsWith("podzol/")
             || p.startsWith("mycelium_dirt/")

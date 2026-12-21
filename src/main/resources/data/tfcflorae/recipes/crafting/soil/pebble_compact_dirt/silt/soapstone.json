@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "item": "tfcflorae:compact_dirt/silt"
+      "item": "tfc:dirt/silt"
     },
     {
       "item": "tfcflorae:rock/loose/soapstone"

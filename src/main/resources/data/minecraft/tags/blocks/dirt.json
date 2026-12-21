@@ -1,9 +1,6 @@
 {
   "replace": false,
   "values": [
-    "tfcflorae:compact_dirt/loam",
-    "tfcflorae:compact_dirt/sandy_loam",
-    "tfcflorae:compact_dirt/silt",
     "tfcflorae:dirt/bog_iron",
     "tfcflorae:grass/bog_iron",
     "tfcflorae:mycelium_dirt/bog_iron",
